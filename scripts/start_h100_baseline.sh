@@ -29,4 +29,4 @@ exec "$omni_env/bin/vllm" serve "$model" --omni \
   --host 127.0.0.1 --port "${PORT:-8099}" \
   --served-model-name lingbot-video-moe-dmd-30b-a3b \
   --model-class-name LingBotVideoPipeline \
-  --enable-layerwise-offload --vae-use-tiling
+  --enable-layerwise-offload --vae-use-tiling "$@"
