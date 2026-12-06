@@ -9,8 +9,8 @@
 | H100 正式规格生成 | 完成 | 单卡 vLLM-Omni + 原版 8 步 DMD，832×480、121 帧、24 fps |
 | H100 HTTP 时延基线 | 完成 | 三例 15/15 成功，端到端均值 **30.079 秒** |
 | H100 画质基线 | 完成 | Mini 1% 的 11 条视频覆盖 16 维，Quality **83.19**，Semantic **61.93**，Total **78.93** |
-| H100 分段耗时分析 | 下一步 | 测文本编码、DiT 去噪、VAE 解码及端到端耗时 |
-| H100 优化对照 | 待做 | 按实际瓶颈选首项优化，固定用例和参数做单变量 A/B |
+| H100 分段耗时分析 | 完成 | DiT **22.586 秒（75.1%）**，VAE **6.958 秒（23.1%）** · [分段 CSV](benchmarks/h100_omni_dmd_stage_profile.csv) |
+| H100 优化对照 | 下一步 | 先区分 DiT 内权重搬运与算子计算，再固定用例和参数做单变量 A/B |
 | 昇腾 A3 验证 | 待做 | 在赛方环境复现 BF16 基线，实测优化后的时延和画质 |
 
 [H100 复现步骤与口径](docs/h100-baseline.md) · [16 维基线 CSV](benchmarks/h100_omni_dmd_vbench_mini01.csv) · [实验记录](https://github.com/joelulu/joelulu-note/blob/main/项目/LingBot-Video/README.md)

@@ -85,3 +85,18 @@ bash scripts/score_vbench_mini.sh \
 11 条 prompt，每条生成一条视频，覆盖 16 个评分维度。基线评分任务耗时约 3 分 08 秒。[各维度与汇总 CSV](../benchmarks/h100_omni_dmd_vbench_mini01.csv)
 
 CSV 按 H100 终端的实际评分输出记录。原始逐视频结果、评分日志和汇总位于服务器 `eval_vbench/results/aisbench_mini01_omni_baseline/scoring.uhw2u8/work/20261206_023659/`。其中 `object_class` 和 `scene` 汇总为 0.00，逐视频识别输出仍待核对。该分数用于 H100 同口径回归，赛事成绩以赛方 A3 上的评测为准。
+
+### H100 分段耗时实测（2026-12-06）
+
+单张 H100，Omni + 原版 8 步 DMD，开启 DiT 逐层 CPU offload 与 VAE tiling。三例共 15 次请求，每例前 2 次热身，后 3 次计入均值。时长单位为秒。
+
+| 用例 | 文本编码 forward | DiT forward 合计 | VAE 解码 | 服务端其余 | 服务端合计 | HTTP 端到端 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| example_1 | 0.135 | 22.283 | 6.962 | 0.373 | 29.753 | 29.757 |
+| example_2 | 0.135 | 22.474 | 6.951 | 0.380 | 29.940 | 29.943 |
+| example_3 | 0.136 | 23.001 | 6.962 | 0.383 | 30.481 | 30.485 |
+| 三例平均 | 0.135 | 22.586 | 6.958 | 0.379 | 30.058 | 30.061 |
+
+DiT 和 VAE 分别占服务端时延的 75.1% 和 23.1%。当前采样只测出阶段总耗时，DiT 内 CPU→GPU 搬运、等待和 GPU 计算各占多少仍需用时间线确认。正式 A/B 仍沿用关闭 profiler 的 **30.079 秒** HTTP 基线。下面的 CSV 按 H100 终端给出的真实 `summary.json` 数值记录。
+
+[分段耗时 CSV](../benchmarks/h100_omni_dmd_stage_profile.csv)
