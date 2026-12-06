@@ -34,6 +34,24 @@ bash scripts/trace_h100_dit.sh --finish "$TRACE"
 
 `analysis/summary.md` 和 `steps.csv` 记录最后 8 个 NVTX 区间的 wall time、GPU kernel 忙碌时间、H2D 忙碌时间、重叠、无 kernel 重叠的 H2D、未归因间隔和 H2D 传输量。`kernels.csv` 按核函数名称给出累计耗时与调用次数。GPU 活动按 CUDA API correlation 与进程归属匹配，线程外提交、缺失的 graph 活动或未采集的活动可能不在归因中。H2D 包含该区间内捕获的各类主机到设备复制，不能仅凭字节数将每笔复制归到权重。无重叠 H2D 是时间线观察值，未做依赖分析。Kernel 累计值受并行影响，跨步骤时间也可能重叠。该诊断运行带 profiler，正式 A/B 使用常规基线脚本。
 
+## H100 时间线实测（2026-12-06）
+
+`example_1` 两次热身后采集一次，使用单卡 H100 和 DiT 逐层 offload。下表是测量请求的 8 个标记区间的单步均值，原始数值来自服务器终端输出。
+
+| 指标 | 单步均值 |
+| --- | ---: |
+| NVTX 区间 wall time | 2,814.61 ms |
+| GPU kernel 忙碌时间 | 2,796.09 ms |
+| H2D 忙碌时间 | 1,092.57 ms |
+| H2D 与 GPU kernel 重叠 | 1,089.92 ms |
+| H2D 无 GPU kernel 重叠 | 2.65 ms |
+| 未归因时间 | 15.47 ms |
+| H2D 传输量 | 55.97 GiB |
+
+超过 99.7% 的已归因 H2D 时间与至少一个 GPU kernel 同时发生。搬运量大，但观察到的无 kernel 覆盖时段很短。时间重叠仍可能造成资源争用，也可能覆盖局部权重依赖。下一步读取服务器 `analysis/kernels.csv`，根据 attention、GEMM 和 MoE 路由相关核的耗时决定首项优化。逐步 CSV 记录的是单次请求的 timeline 区间汇总，正式 A/B 仍以关闭 profiler 的 HTTP 基线 30.079 秒为对照。
+
+[逐步时间线 CSV](../benchmarks/h100_omni_dmd_dit_nsys.csv)
+
 ## 去噪代码入口
 
 | 位置 | 作用 |
