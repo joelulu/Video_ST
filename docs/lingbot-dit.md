@@ -1,0 +1,78 @@
+# LingBot-Video DiT 诊断与优化
+
+H100 基线 vLLM-Omni 0.34.0 + 原版 8 步 DMD，832×480、121 帧、24 fps，guidance 1.0，shift 3.0。DiT 8 步累计 22.586 秒，VAE 解码 6.958 秒。分段探针的 HTTP 端到端为 30.061 秒，正式速度对照用此前关闭 profiler 测得的 30.079 秒。[原始分段汇总](../benchmarks/h100_omni_dmd_stage_profile.csv)
+
+## 采集 H100 DiT 逐步时间线
+
+释放 7 号卡和端口 8099 后，在一个终端启动。需要系统已有 NVIDIA Nsight Systems CLI（`nsys`）。脚本在已有的 DMD overlay 里加 NVTX 标记，覆盖单卡、guidance 1.0 的单次 transformer forward 分支。
+
+```bash
+cd "$HOME/LMM/gaohl/project/Video_ST/repo"
+git pull --ff-only
+PROJECT="$HOME/LMM/gaohl/project/Video_ST/LingBot_910C_Competition"
+TRACE="$PROJECT/outputs/dit_nsys_$(date +%Y%m%d_%H%M%S)"
+printf '%s\n' "$TRACE"
+CUDA_VISIBLE_DEVICES=7 bash scripts/trace_h100_dit.sh "$TRACE"
+```
+
+另开终端，服务就绪后只发 `example_1` 的两次热身和一次正式请求。命令结束后回到第一个终端按 Ctrl+C，让 Nsight 保存报告。
+
+```bash
+cd "$HOME/LMM/gaohl/project/Video_ST/repo"
+PROJECT="$HOME/LMM/gaohl/project/Video_ST/LingBot_910C_Competition"
+python3 scripts/profile_h100.py \
+  --prompts "$PROJECT/datasets/t2v" --case example_1 --warmups 2 --repeats 1 \
+  --output "$PROJECT/outputs/dit_nsys_http_$(date +%Y%m%d_%H%M%S)"
+```
+
+第一个终端保留了 `TRACE`。运行：
+
+```bash
+nsys export --type sqlite --output "$TRACE/lingbot_dit.sqlite" "$TRACE/lingbot_dit.nsys-rep"
+python3 scripts/summarize_dit_trace.py "$TRACE/lingbot_dit.sqlite" --output "$TRACE/analysis"
+```
+
+`analysis/summary.md` 和 `steps.csv` 记录最后 8 个 NVTX 区间的 wall time、GPU kernel 忙碌时间、H2D 忙碌时间、重叠、无 kernel 重叠的 H2D、未归因间隔和 H2D 传输量。`kernels.csv` 按核函数名称给出累计耗时与调用次数。GPU 活动按 CUDA API correlation 与进程归属匹配，线程外提交、缺失的 graph 活动或未采集的活动可能不在归因中。H2D 包含该区间内捕获的各类主机到设备复制，不能仅凭字节数将每笔复制归到权重。无重叠 H2D 是时间线观察值，未做依赖分析。Kernel 累计值受并行影响，跨步骤时间也可能重叠。该诊断运行带 profiler，正式 A/B 使用常规基线脚本。
+
+## 去噪代码入口
+
+| 位置 | 作用 |
+| --- | --- |
+| [Omni LingBot pipeline](https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/diffusion/models/lingbot_video/pipeline_lingbot_video.py#L711-L817) | 取 timestep，送入当前 latent 和 prompt 条件，更新 latent |
+| [Omni LingBot transformer](https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/diffusion/models/lingbot_video/lingbot_video_transformer.py#L806-L995) | token 化与位置编码、逐 block 去噪、输出投影 |
+| [Omni LingBot block](https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/diffusion/models/lingbot_video/lingbot_video_transformer.py#L654-L698) | 调制、joint attention、MoE 或 dense FFN、残差 |
+| [Robbyant DMD scheduler](https://github.com/Robbyant/lingbot-video/blob/dd5c231e793406c6a8893e9e4307008a9c2adfe4/lingbot_video/scheduling_dmd_student.py#L142-L180) | 采用高噪声 DDIM ancestral / 低噪声 Euler 更新 |
+| [本项目 DMD overlay](../scripts/prepare_dmd_overlay.py) | 将已安装 Omni 管线切换到比赛学生 checkpoint 对应的 scheduler，并可选插桩 |
+
+单卡 T2V 且 guidance 1.0 时，每步做一次 DiT forward，取预测速度 `v` 后让 scheduler 更新：
+
+```python
+# Pseudocode for the current conditional-only path.
+for timestep in scheduler.timesteps:
+    velocity = dit(latent, timestep_batch(timestep), prompt_embedding, prompt_mask)
+    latent = scheduler_update(velocity, timestep, latent, request_generator)
+```
+
+## 免训练缓存的接入位置
+
+先试 [Cache-DiT](https://docs.vllm.ai/projects/vllm-omni/en/v0.34.0/design/feature/cache_dit/) 的 block 残差复用方向。命中依赖 block adapter 和实际跳过的 block 数。Omni 0.34.0 的 LingBot transformer 声明了 `blocks` 用于 offload，但没有声明 Cache-DiT adapter，Omni 会回退到 Cache-DiT 的内置注册表。参数启动仅用于验证能否注册和命中。若失败，再针对 LingBot block 的单张量输入/输出接 adapter，保持 DMD scheduler 和 RNG 路径一致。
+
+[MeanCache 公开实现](https://github.com/UnicomAI/MeanCache) 用区间平均速度减少逐点预测复用时的误差，公开目录覆盖 Qwen-Image、Z-Image。LingBot 的 8 步、shift 3.0 配置中前 7 个 sigma 起点达到 0.5，高噪声步都取独立噪声样本。最后一步是 Euler。不能把含随机创新的 `(z_next - z) / (sigma_next - sigma)` 直接作为可跨步复用的平均速度，且本配置没有连续两个纯 Euler 区间供朴素迁移。若做 scheduler-aware MeanCache，先在真实 8 步轨迹上固定 seed 收集 `v`、`sigma` 和 DDIM 的 `prev_mean` / `std`，离线比较预测误差。再单独试一次有上限的复用，保留原 scheduler 和同样的随机数消费。每组用同一份 11 条 Mini 1% 做质量回归。
+
+## 优化顺序
+
+| 优先级 | 方案 | 当前版本结论和验证点 |
+| --- | --- | --- |
+| 1 | 模块级 CPU offload | v0.34.0 可选。用下面的命令做单变量 A/B；正式规格是否放得进单卡需要实测。 |
+| 2 | Dense attention 后端 | 检查默认实际选中的后端和 kernel。比较只在不同后端确实生效时进行。 |
+| 3 | Cache-DiT 参数 smoke | `--cache-backend cache_dit --enable-cache-dit-summary`。看到兼容注册、有非零跳过、时延下降后再跑 11 条质量。TeaCache/MagCache/SeaCache 当前未验证 LingBot 的探针与阈值。 |
+| 4 | 量化 | 当前 Omni LingBot 构造函数显式拒绝 quantization。需要适配投影和稀疏专家权重加载。若 H2D 占优，先验证权重压缩是否减少实际传输；若 MoE/GEMM 占优，再量测量化核。 |
+| 5 | 稀疏注意力 | 若 attention 占比足够，再验证 joint text/video、RoPE、packed mask 和时间跨度的适配。Ascend RainFusion 的 Wan 示例与 LingBot 兼容性需分别验证。 |
+
+当前 LingBot 构造函数也显式拒绝 `resident_layers` 或 allgather 所触发的 distributed layerwise offload。模块级 CPU offload 候选可这样启动，启动和请求确认为正式规格后，用 `bench_baseline.py` 跑相同的三例：
+
+```bash
+CUDA_VISIBLE_DEVICES=7 LINGBOT_OFFLOAD_MODE=module bash scripts/start_h100_baseline.sh
+```
+
+[Omni 0.34 CLI](https://docs.vllm.ai/projects/vllm-omni/en/v0.34.0/cli/serve/) · [Dense/Sparse Attention](https://docs.vllm.ai/projects/vllm-omni/en/v0.34.0/user_guide/diffusion/attention_backends/) · [Ascend RainFusion](https://docs.vllm.ai/projects/vllm-omni/en/v0.34.0/user_guide/diffusion/attention_backends/rainfusion/)

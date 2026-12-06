@@ -25,3 +25,7 @@
 | 采集文本编码、DiT、VAE 和 HTTP 分段耗时 | [profile_h100.py](scripts/profile_h100.py) |
 | 生成 Mini 1% 评测视频 | [generate_vbench_mini.py](scripts/generate_vbench_mini.py) |
 | 用 AISBench Standard 评分 | [score_vbench_mini.sh](scripts/score_vbench_mini.sh) |
+| 采集 DiT CUDA / NVTX 时间线 | [trace_h100_dit.sh](scripts/trace_h100_dit.sh) |
+| 将 Nsight 导出汇总成逐步表格 | [summarize_dit_trace.py](scripts/summarize_dit_trace.py) |
+
+[DiT 源码、时间线诊断与优化计划](docs/lingbot-dit.md)

@@ -3,6 +3,7 @@
 import argparse
 import importlib.metadata
 import importlib.util
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -64,6 +65,25 @@ def main():
             if code.count(before) != 1:
                 raise SystemExit(f"Omni pipeline differs from expected v0.34.0: {before.splitlines()[0]}")
             code = code.replace(before, after, 1)
+        if os.environ.get("LINGBOT_DIT_NVTX") == "1":
+            loop = "        for timestep in self.progress_bar(self.scheduler.timesteps):"
+            baseline = (
+                "                    with _transformer_autocast(device, transformer_dtype):\n"
+                "                        noise_pred = self.transformer("
+            )
+            if code.count(loop) != 1 or code.count(baseline) != 1:
+                raise SystemExit("Could not locate the LingBot denoise loop and its single-forward branch")
+            code = code.replace(
+                loop,
+                "        for step_index, timestep in enumerate(self.progress_bar(self.scheduler.timesteps), 1):",
+                1,
+            ).replace(
+                baseline,
+                '                    with torch.cuda.nvtx.range(f"lingbot_dit_step_{step_index:02d}"), '
+                '_transformer_autocast(device, transformer_dtype):\n'
+                "                        noise_pred = self.transformer(",
+                1,
+            )
         compile(code, str(pipeline), "exec")
         pipeline.write_text(code)
         shutil.copy2(args.scheduler, folder / "scheduling_dmd_student.py")

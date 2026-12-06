@@ -24,9 +24,15 @@ overlay="$(mktemp -d "$work_dir/run.XXXXXX")/overlay"
   "$upstream/lingbot_video/scheduling_dmd_student.py" "$overlay"
 export PYTHONPATH="$overlay${PYTHONPATH:+:$PYTHONPATH}"
 
+case "${LINGBOT_OFFLOAD_MODE:-layer}" in
+  layer) offload_flag=--enable-layerwise-offload ;;
+  module) offload_flag=--enable-cpu-offload ;;
+  *) echo "LINGBOT_OFFLOAD_MODE must be layer or module" >&2; exit 2 ;;
+esac
+
 cd "$work_dir"
 exec "$omni_env/bin/vllm" serve "$model" --omni \
   --host 127.0.0.1 --port "${PORT:-8099}" \
   --served-model-name lingbot-video-moe-dmd-30b-a3b \
   --model-class-name LingBotVideoPipeline \
-  --enable-layerwise-offload --vae-use-tiling "$@"
+  "$offload_flag" --vae-use-tiling "$@"
