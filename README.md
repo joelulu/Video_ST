@@ -1,6 +1,6 @@
 # Video_ST · LingBot-Video
 
-当前阶段是补齐 H100 上 Omni + DMD 的 HTTP 基线。已验证单张 H100、Omni 0.34.0、原版 DMD、DiT 逐层 CPU offload 和 VAE tiling 可以生成 832×480、121 帧、24 fps 的 `example_1`。离线生成 35.277 秒，峰值预留显存 18.72 GiB。HTTP 时延待测。
+单张 H100 上已完成 Omni + 原版 8 步 DMD 的 HTTP 时延和 AISBench Mini 1% 画质基线。下一步先对基线做分段 profile，再根据耗时瓶颈选择优化项。
 
 ## 服务器目录
 
@@ -28,7 +28,7 @@ python3 scripts/bench_baseline.py --prompts "$PROJECT/datasets/t2v" \
 
 默认 seed 42 用于 H100 本地复现，通过 `--seed` 可替换。正式 A3 测试使用赛方指定的 seed、镜像和环境。计时从发出请求到完整读取 HTTP 响应，落盘和 ffprobe 校验在计时之后。每例 5 次成功才计算后 3 次均值。明细、均值和视频保存在指定输出目录。
 
-当前仓库提交的 HTTP 启动和计时入口待在 H100 上验证。已跑通的 35.277 秒来自原先的离线路径。比赛画质准入使用赛方 VBench-1.0-mini，速度对照使用同一 A3 上的官方 BF16 Omni 基线。
+该 HTTP 路径已在 H100 上跑出 15/15 份有效 MP4，三例后 3 次的平均端到端时延为 30.079 秒。另一次离线生成的 35.277 秒单独记录。比赛画质准入使用赛方 VBench-1.0-mini，速度对照使用同一 A3 上的官方 BF16 Omni 基线。
 
 [实验进度](https://github.com/joelulu/joelulu-note/blob/main/项目/LingBot-Video/README.md) · [官方赛规](https://competition.gitcode.com/competition/2128369618091094017/intro)
 
@@ -51,4 +51,22 @@ python3 scripts/generate_vbench_mini.py \
 
 生成脚本把原文完整放入 LingBot 的场景描述字段，不增加镜头语义。固定 seed 42，并保存生成清单。重新运行同一命令会验证并复用已经完成的视频。优化组另用新的输出目录。
 
-用 [AISBench Standard 评测](https://ais-bench-benchmark.readthedocs.io/zh-cn/latest/extended_benchmark/lmm_generate/vbench.html)。先准备其评测环境和小模型权重，使用上游的 `eval_vbench_standard.py` 配置，把 `DATA_PATH` 指向生成目录下的 `videos/`，把 `full_json_dir` 指向同一生成目录中的 `VBench_kmeans_info_0.01.json`。按 [昇腾 1% 子集案例](https://www.hiascend.com/en-sg/document/detail/en/mindstudio/2620/TITools/msModelSlim/docs/en/best_practices/wan2_2_w4a4f4_new_dit_quantization_case.md) 汇总 Quality、Semantic、Total，并记录有样本的维度。不要把缺样本的维度填成零。11 条覆盖 11 个维度，这个 Total 用于 H100 本地回归，正式成绩用赛方指定 A3 套件。
+用 [AISBench Standard](https://ais-bench-benchmark.readthedocs.io/zh-cn/latest/extended_benchmark/lmm_generate/vbench.html) 给已生成的 11 条视频评分。复用 `eval_vbench/AISBench`、`eval_vbench/.venv` 和已补齐的评测权重缓存。基线使用 AISBench 提交 `6af960100be4ba9e41c26f9676284bd3d77c7557`。脚本默认用物理 7 号卡，可通过 `CUDA_VISIBLE_DEVICES` 选择空闲卡。
+
+```bash
+PROJECT="$HOME/LMM/gaohl/project/Video_ST/LingBot_910C_Competition"
+bash scripts/score_vbench_mini.sh \
+  "$PROJECT/eval_vbench/results/aisbench_mini01_omni_baseline"
+```
+
+### H100 画质基线（2026-12-06）
+
+| 指标 | 分数 |
+|---|---:|
+| VBench Quality | 83.19 |
+| VBench Semantic | 61.93 |
+| VBench Total | **78.93** |
+
+11 条 prompt，每条生成一条视频，覆盖 16 个评分维度。基线评分任务耗时约 3 分 08 秒。[各维度与汇总 CSV](benchmarks/h100_omni_dmd_vbench_mini01.csv)
+
+CSV 按 H100 终端的实际评分输出记录。原始逐视频结果、评分日志和汇总位于服务器 `eval_vbench/results/aisbench_mini01_omni_baseline/scoring.uhw2u8/work/20261206_023659/`。其中 `object_class` 和 `scene` 汇总为 0.00，逐视频识别输出仍待核对。该分数用于 H100 同口径回归，赛事成绩以赛方 A3 上的评测为准。
