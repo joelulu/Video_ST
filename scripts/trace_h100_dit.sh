@@ -42,8 +42,8 @@ export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-7}"
 export LINGBOT_DIT_NVTX=1
 export PORT="${PORT:-8099}"
 
-"$nsys_bin" start --session-new="$session" --stop-on-exit=false -o "$trace/lingbot_dit"
+"$nsys_bin" start --session-new="$session" --stop-on-exit=false --sample=none -o "$trace/lingbot_dit"
 printf 'After the measured request, run in a second terminal: bash %q --finish %q\n' "$repo/scripts/trace_h100_dit.sh" "$trace"
 exec "$nsys_bin" launch --session="$session" -w true --trace=cuda,nvtx,osrt \
-  --sample=none --cuda-graph-trace=node \
+  --cuda-graph-trace=node \
   bash "$repo/scripts/start_h100_baseline.sh" --enable-diffusion-pipeline-profiler
