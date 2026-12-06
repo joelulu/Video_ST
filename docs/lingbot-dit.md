@@ -15,7 +15,7 @@ printf '%s\n' "$TRACE"
 CUDA_VISIBLE_DEVICES=7 bash scripts/trace_h100_dit.sh "$TRACE"
 ```
 
-另开终端，服务就绪后只发 `example_1` 的两次热身和一次正式请求。命令结束后回到第一个终端按 Ctrl+C，让 Nsight 保存报告。
+另开终端，服务就绪后只发 `example_1` 的两次热身和一次正式请求。请求完成后保留服务进程，先显式停止 Nsight 会话以生成报告。
 
 ```bash
 cd "$HOME/LMM/gaohl/project/Video_ST/repo"
@@ -25,11 +25,11 @@ python3 scripts/profile_h100.py \
   --output "$PROJECT/outputs/dit_nsys_http_$(date +%Y%m%d_%H%M%S)"
 ```
 
-第一个终端保留了 `TRACE`。运行：
+在第二个终端执行，传入第一个终端打印的 `TRACE` 路径。它使用启动时记录的 `nsys` 绝对路径，所以两个终端的虚拟环境可以不同。看到表格后再关闭第一个终端中的服务。
 
 ```bash
-nsys export --type sqlite --output "$TRACE/lingbot_dit.sqlite" "$TRACE/lingbot_dit.nsys-rep"
-python3 scripts/summarize_dit_trace.py "$TRACE/lingbot_dit.sqlite" --output "$TRACE/analysis"
+TRACE="/实际的/dit_nsys_时间戳目录"
+bash scripts/trace_h100_dit.sh --finish "$TRACE"
 ```
 
 `analysis/summary.md` 和 `steps.csv` 记录最后 8 个 NVTX 区间的 wall time、GPU kernel 忙碌时间、H2D 忙碌时间、重叠、无 kernel 重叠的 H2D、未归因间隔和 H2D 传输量。`kernels.csv` 按核函数名称给出累计耗时与调用次数。GPU 活动按 CUDA API correlation 与进程归属匹配，线程外提交、缺失的 graph 活动或未采集的活动可能不在归因中。H2D 包含该区间内捕获的各类主机到设备复制，不能仅凭字节数将每笔复制归到权重。无重叠 H2D 是时间线观察值，未做依赖分析。Kernel 累计值受并行影响，跨步骤时间也可能重叠。该诊断运行带 profiler，正式 A/B 使用常规基线脚本。
