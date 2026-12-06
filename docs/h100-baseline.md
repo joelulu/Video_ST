@@ -36,7 +36,22 @@ python3 scripts/bench_baseline.py --prompts "$PROJECT/datasets/t2v" \
 
 当前 H100 对照组是单张 H100、Omni 0.34.0 + 原版 8 步 DMD、DiT 逐层 CPU offload + VAE tiling。三条官方性能用例的 HTTP 基线是 15/15 有效 MP4、三例后 3 次均值 30.079 秒。三条视频的 custom_input 预检为主体一致性 0.925141、背景一致性 0.933958、动作平滑度 0.988370。
 
-诊断时单独启动 `bash scripts/start_h100_baseline.sh --enable-diffusion-pipeline-profiler`，用正式规格请求读取响应头 `X-Inference-Time-S` 和 `X-Stage-Durations`，再按需用 Nsight Systems 区分 GPU 计算和关键路径上的 H2D 等待。正式时延轮保留默认启动参数。
+诊断时，在 7 号卡释放后，用一个终端启动带 profiler 的基线服务。
+
+```bash
+CUDA_VISIBLE_DEVICES=7 bash scripts/start_h100_baseline.sh --enable-diffusion-pipeline-profiler
+```
+
+服务就绪后，在另一终端运行三例。每例串行发送 5 次相同请求，前 2 次作为热身，取后 3 次均值。
+
+```bash
+PROJECT="$HOME/LMM/gaohl/project/Video_ST/LingBot_910C_Competition"
+python3 scripts/profile_h100.py \
+  --prompts "$PROJECT/datasets/t2v" \
+  --output "$PROJECT/outputs/h100_stage_profile_$(date +%Y%m%d_%H%M%S)"
+```
+
+`requests.jsonl` 保存逐请求的服务端原始分段与客户端时延，`summary.json` 保存各例和总体均值，MP4 单独落盘。DiT 为 8 步 transformer forward 的累计值。服务端时间覆盖视频编码等环节，`other_server_s` 为服务端时间减去三段已测时间的差值。HTTP 端到端耗时从发请求到读完整 MP4。`http_minus_server_s` 是两种计时的差值。Profiler 包含设备同步，A/B 正式时延使用关闭 profiler 的基线命令。
 
 用普通基线服务批量生成公开 1% 子集：
 

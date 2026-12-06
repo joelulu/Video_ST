@@ -23,7 +23,7 @@ PARAMS = {
 }
 
 
-def request_video(client, url, prompt, seed, timeout):
+def request_video(client, url, prompt, seed, timeout, *, response_headers=None):
     boundary = uuid.uuid4().hex
     fields = dict(PARAMS, prompt=prompt, seed=seed)
     body = b"".join(
@@ -41,6 +41,9 @@ def request_video(client, url, prompt, seed, timeout):
         if (response.status != 200 or response.headers.get_content_type() != "video/mp4"
                 or len(data) < 12 or data[4:8] != b"ftyp"):
             raise ValueError("response is not a complete MP4 with an ftyp box")
+        if response_headers is not None:
+            for name in ("X-Request-Id", "X-Inference-Time-S", "X-Stage-Durations"):
+                response_headers[name] = response.headers.get(name)
     return data, elapsed
 
 

@@ -22,5 +22,6 @@
 | 启动 H100 基线服务 | [start_h100_baseline.sh](scripts/start_h100_baseline.sh) |
 | 准备原版 DMD scheduler overlay，由启动脚本调用 | [prepare_dmd_overlay.py](scripts/prepare_dmd_overlay.py) |
 | 测量三例 HTTP 端到端时延 | [bench_baseline.py](scripts/bench_baseline.py) |
+| 采集文本编码、DiT、VAE 和 HTTP 分段耗时 | [profile_h100.py](scripts/profile_h100.py) |
 | 生成 Mini 1% 评测视频 | [generate_vbench_mini.py](scripts/generate_vbench_mini.py) |
 | 用 AISBench Standard 评分 | [score_vbench_mini.sh](scripts/score_vbench_mini.sh) |
