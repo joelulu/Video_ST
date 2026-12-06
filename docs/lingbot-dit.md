@@ -122,3 +122,5 @@ CUDA_VISIBLE_DEVICES=7 LINGBOT_OFFLOAD_MODE=module bash scripts/start_h100_basel
 ```
 
 [Omni 0.34 CLI](https://docs.vllm.ai/projects/vllm-omni/en/v0.34.0/cli/serve/) · [Dense/Sparse Attention](https://docs.vllm.ai/projects/vllm-omni/en/v0.34.0/user_guide/diffusion/attention_backends/) · [Ascend RainFusion](https://docs.vllm.ai/projects/vllm-omni/en/v0.34.0/user_guide/diffusion/attention_backends/rainfusion/)
+
+[外部方案参考：A3 单物理卡双 Die、混合量化和双 Die VAE](ascend-a3-dual-die-reference.md)
