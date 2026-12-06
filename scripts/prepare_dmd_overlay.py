@@ -86,6 +86,20 @@ def main():
             )
         compile(code, str(pipeline), "exec")
         pipeline.write_text(code)
+        gather = os.environ.get("LINGBOT_MOE_GATHER", "advanced")
+        if gather == "index_select":
+            transformer = folder / "lingbot_video_transformer.py"
+            transformer_code = transformer.read_text()
+            before = "        permuted_tokens = tokens[original_token_idx]"
+            after = "        permuted_tokens = torch.index_select(tokens, 0, original_token_idx)"
+            if transformer_code.count(before) != 1:
+                raise SystemExit("Could not locate the LingBot MoE token gather")
+            transformer_code = transformer_code.replace(before, after, 1)
+            compile(transformer_code, str(transformer), "exec")
+            transformer.write_text(transformer_code)
+            print("LINGBOT_MOE_GATHER=index_select", flush=True)
+        elif gather != "advanced":
+            raise SystemExit("LINGBOT_MOE_GATHER must be advanced or index_select")
         shutil.copy2(args.scheduler, folder / "scheduling_dmd_student.py")
         overlay.rename(destination)
     print(destination)

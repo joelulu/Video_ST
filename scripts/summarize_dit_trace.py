@@ -63,7 +63,14 @@ def main():
             parser.error("Expected the last request to contain eight ordered DiT markers")
         selected = ranges[-8:]
         have_memcpy = "CUPTI_ACTIVITY_KIND_MEMCPY" in tables
+        kernel_columns = {row[1] for row in db.execute("PRAGMA table_info(CUPTI_ACTIVITY_KIND_KERNEL)")}
+        full_name_join = (
+            "LEFT JOIN StringIds AS full_names ON full_names.id = k.demangledName"
+            if "demangledName" in kernel_columns else ""
+        )
+        full_name_expr = "COALESCE(full_names.value, s.value, '<unknown>')" if full_name_join else "COALESCE(s.value, '<unknown>')"
         rows, names = [], defaultdict(lambda: [0, 0])
+        full_names = defaultdict(lambda: [0, 0])
         for step, start, end, tid in selected:
             params = {"start": start, "end": end, "tid": tid}
             launches = " UNION ".join(f"""
@@ -74,8 +81,9 @@ def main():
             # Nsight encodes the process in the upper bits; the low 24 bits of globalTid are the thread ID.
             activity = f"correlationId IN ({launches}) AND (globalPid >> 24) = (:tid >> 24)"
             kernels = db.execute(f"""
-                SELECT k.start, k.end, COALESCE(s.value, '<unknown>')
+                SELECT k.start, k.end, COALESCE(s.value, '<unknown>'), {full_name_expr}
                 FROM CUPTI_ACTIVITY_KIND_KERNEL AS k LEFT JOIN StringIds AS s ON s.id = k.shortName
+                {full_name_join}
                 WHERE {activity}
             """, params).fetchall()
             if not kernels:
@@ -84,7 +92,7 @@ def main():
                 SELECT start, end, copyKind, bytes FROM CUPTI_ACTIVITY_KIND_MEMCPY
                 WHERE {activity}
             """, params).fetchall() if have_memcpy else []
-            gpu = [(a, b) for a, b, _ in kernels]
+            gpu = [(a, b) for a, b, _, _ in kernels]
             copy = [(a, b) for a, b, _, _ in copies]
             h2d = [(a, b) for a, b, kind, _ in copies if kind == CUPTI_HTOD]
             gpu_ns, h2d_ns = duration(gpu), duration(h2d)
@@ -104,9 +112,11 @@ def main():
                 "h2d_mib": sum(size for _, _, kind, size in copies if kind == CUPTI_HTOD) / (1024 ** 2),
                 "kernel_count": len(kernels),
             })
-            for a, b, name in kernels:
+            for a, b, name, full in kernels:
                 names[name][0] += b - a
                 names[name][1] += 1
+                full_names[(name, full)][0] += b - a
+                full_names[(name, full)][1] += 1
 
     args.output.mkdir(parents=True, exist_ok=True)
     with (args.output / "steps.csv").open("w", newline="") as stream:
@@ -118,6 +128,12 @@ def main():
         writer.writerow(("kernel", "sum_ms", "calls"))
         for name, (elapsed, calls) in sorted(names.items(), key=lambda item: -item[1][0]):
             writer.writerow((name, elapsed / NS_PER_MS, calls))
+
+    with (args.output / "kernels_full.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("short_name", "demangled_name", "sum_ms", "calls"))
+        for (short, full), (elapsed, calls) in sorted(full_names.items(), key=lambda item: -item[1][0]):
+            writer.writerow((short, full, elapsed / NS_PER_MS, calls))
 
     columns = ("step", "wall_ms", "gpu_kernel_busy_ms", "h2d_busy_ms", "h2d_kernel_overlap_ms",
                "h2d_without_kernel_ms", "unattributed_ms", "h2d_mib")

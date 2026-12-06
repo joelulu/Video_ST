@@ -48,9 +48,26 @@ bash scripts/trace_h100_dit.sh --finish "$TRACE"
 | 未归因时间 | 15.47 ms |
 | H2D 传输量 | 55.97 GiB |
 
-超过 99.7% 的已归因 H2D 时间与至少一个 GPU kernel 同时发生。搬运量大，但观察到的无 kernel 覆盖时段很短。时间重叠仍可能造成资源争用，也可能覆盖局部权重依赖。下一步读取服务器 `analysis/kernels.csv`，根据 attention、GEMM 和 MoE 路由相关核的耗时决定首项优化。逐步 CSV 记录的是单次请求的 timeline 区间汇总，正式 A/B 仍以关闭 profiler 的 HTTP 基线 30.079 秒为对照。
+超过 99.7% 的已归因 H2D 时间与至少一个 GPU kernel 同时发生。搬运量大，但观察到的无 kernel 覆盖时段很短。时间重叠仍可能造成资源争用，也可能覆盖局部权重依赖。现有 kernel CSV 的 `device_kernel` 短名合计 13.069 秒，合并了多个 CUDA 实例，需看完整符号后分类。`triton_poi_fused_floor_divide_index_4` 累计 2.970 秒、384 次，与源码里专家重排时的 `sorted_positions // top_k` 和 token gather 匹配。逐步 CSV 记录的是单次请求的 timeline 区间汇总，正式 A/B 仍以关闭 profiler 的 HTTP 基线 30.079 秒为对照。
 
 [逐步时间线 CSV](../benchmarks/h100_omni_dmd_dit_nsys.csv)
+
+同一份 SQLite 可重新汇总出包含 CUDA 完整符号的 `kernels_full.csv`，无需重新采集：
+
+```bash
+python3 scripts/summarize_dit_trace.py "$TRACE/lingbot_dit.sqlite" --output "$TRACE/analysis"
+```
+
+### 首个 MoE 单变量 A/B
+
+`LINGBOT_MOE_GATHER=index_select` 只在 overlay 中把专家重排 gather 从高级索引改成 `torch.index_select`。输入索引来自路由位置整除 `top_k`，处于合法范围。对照组用默认的 `advanced`，两组均保持 layerwise offload、原 DMD 和相同输入，关闭 profiler 后按三例各五次的基线口径取后 3 次均值。两种 Python 写法有可能落到相同的 Inductor kernel，这一组用于实测确认。切组前停止当前基线服务。
+
+```bash
+# A：启动后在另一终端运行 bench_baseline.py
+CUDA_VISIBLE_DEVICES=7 LINGBOT_MOE_GATHER=advanced bash scripts/start_h100_baseline.sh
+# B：停止 A 后启动，再用同样的命令测到另一输出目录
+CUDA_VISIBLE_DEVICES=7 LINGBOT_MOE_GATHER=index_select bash scripts/start_h100_baseline.sh
+```
 
 ## 去噪代码入口
 
