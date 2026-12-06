@@ -69,6 +69,17 @@ CUDA_VISIBLE_DEVICES=7 LINGBOT_MOE_GATHER=advanced bash scripts/start_h100_basel
 CUDA_VISIBLE_DEVICES=7 LINGBOT_MOE_GATHER=index_select bash scripts/start_h100_baseline.sh
 ```
 
+#### H100 MoE gather 首轮结果（2026-12-06）
+
+单张 H100，关闭 profiler，`example_1` 每组 5 次请求，取后 3 次平均完整 MP4 HTTP 时延。
+
+| 方案 | 后 3 次平均时延 | 相对 A 的时延变化 |
+| --- | ---: | ---: |
+| A · 高级索引 | 29.741 s | — |
+| B · `torch.index_select` | 29.819 s | +0.078 s（+0.26%） |
+
+本轮未观察到端到端收益，默认保留高级索引。B 后 3 次为 29.813、29.828、29.816 秒；单例单轮结果不足以判定稳定回退，两种写法的 kernel 是否相同也尚待核对。服务端结果目录为 `outputs/moe_gather_ab_20261206_091024/`。下一步用已有 SQLite 的完整符号拆解累计 13.069 秒的 `device_kernel`。
+
 ## 去噪代码入口
 
 | 位置 | 作用 |

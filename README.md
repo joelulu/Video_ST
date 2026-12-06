@@ -11,7 +11,7 @@
 | H100 画质基线 | 完成 | Mini 1% 的 11 条视频覆盖 16 维，Quality **83.19**，Semantic **61.93**，Total **78.93** |
 | H100 分段耗时分析 | 完成 | DiT **22.586 秒（75.1%）**，VAE **6.958 秒（23.1%）** · [分段 CSV](benchmarks/h100_omni_dmd_stage_profile.csv) |
 | H100 DiT CUDA 时间线 | 完成 | `example_1` 的 8 步已采集。单步 H2D 平均 1.093 秒，约 99.76% 与 kernel 重叠 · [逐步 CSV](benchmarks/h100_omni_dmd_dit_nsys.csv) |
-| H100 优化对照 | 下一步 | 核对 DiT kernel 排名，再固定用例和参数做单变量 A/B |
+| H100 优化对照 | 首轮完成 | `index_select` 29.819 秒，原版 29.741 秒，首轮未观察到收益；下一步拆解 `device_kernel` |
 | 昇腾 A3 验证 | 待做 | 在赛方环境复现 BF16 基线，实测优化后的时延和画质 |
 
 [H100 复现步骤与口径](docs/h100-baseline.md) · [16 维基线 CSV](benchmarks/h100_omni_dmd_vbench_mini01.csv) · [实验记录](https://github.com/joelulu/joelulu-note/blob/main/项目/LingBot-Video/README.md)
