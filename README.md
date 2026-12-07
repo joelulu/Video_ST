@@ -14,7 +14,7 @@
 | H100 优化对照 | 首轮完成 | `index_select` 29.819 秒，原版 29.741 秒，首轮未观察到收益；下一步拆解 `device_kernel` |
 | 昇腾 A3 验证 | 待做 | 在赛方环境复现 BF16 基线，实测优化后的时延和画质 |
 
-[H100 复现步骤与口径](docs/h100-baseline.md) · [16 维基线 CSV](benchmarks/h100_omni_dmd_vbench_mini01.csv) · [实验记录](https://github.com/joelulu/joelulu-note/blob/main/项目/LingBot-Video/README.md)
+[H100 复现步骤与口径](docs/h100-baseline.md) · [H100 / A3 基线记录](docs/ascend-a3-dual-die-reference.md#基线与端到端时延记录2026-12-07) · [16 维基线 CSV](benchmarks/h100_omni_dmd_vbench_mini01.csv) · [实验记录](https://github.com/joelulu/joelulu-note/blob/main/项目/LingBot-Video/README.md)
 
 ## 代码入口
 
