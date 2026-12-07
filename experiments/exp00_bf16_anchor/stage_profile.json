@@ -1,0 +1,36 @@
+{
+  "case_mean_seconds": {
+    "example_1": {
+      "text_encoder_forward_s": 0.4221,
+      "dit_forward_total_s": 134.0855,
+      "vae_decode_s": 17.3939,
+      "other_server_s": 0.4105,
+      "server_s": 152.312,
+      "http_e2e_s": 152.3175
+    },
+    "example_2": {
+      "text_encoder_forward_s": 0.4548,
+      "dit_forward_total_s": 135.4161,
+      "vae_decode_s": 17.3956,
+      "other_server_s": 0.3765,
+      "server_s": 153.643,
+      "http_e2e_s": 153.6481
+    },
+    "example_3": {
+      "text_encoder_forward_s": 2.2812,
+      "dit_forward_total_s": 137.6045,
+      "vae_decode_s": 17.4064,
+      "other_server_s": 0.3929,
+      "server_s": 157.685,
+      "http_e2e_s": 157.6913
+    }
+  },
+  "overall_mean_seconds": {
+    "text_encoder_forward_s": 1.0527,
+    "dit_forward_total_s": 135.702,
+    "vae_decode_s": 17.3986,
+    "other_server_s": 0.3933,
+    "server_s": 154.5467,
+    "http_e2e_s": 154.5523
+  }
+}

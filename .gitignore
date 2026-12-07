@@ -8,8 +8,16 @@ models/
 outputs/
 results/
 logs/
+!LingBot-Video/logs/
 cache/
 omni-dmd*/
 *.mp4
+*.mp4.part
 *.safetensors
+*.bin
+*.pt
 *.pth
+*.sqlite
+*.nsys-rep
+overlay/
+*.tmp

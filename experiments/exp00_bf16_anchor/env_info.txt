@@ -1,0 +1,76 @@
+=== Date (UTC) ===
+Mon Dec  7 15:54:29 UTC 2026
+
+=== Ascend CANN / Driver ===
+$ cat /etc/ascend_install.info
+UserName=HwHiAiUser
+UserGroup=HwHiAiUser
+Driver_Install_Type=full
+Driver_Install_Path_Param=/usr/local/Ascend
+Driver_Install_For_All=yes
+Driver_Install_Mode=normal
+Driver_Install_Status=complete
+$ readlink -f /usr/local/Ascend/cann
+/usr/local/Ascend/cann-9.3.0
+$ cat /usr/local/Ascend/driver/version.info
+Version=25.5.1
+ascendhal_version=7.35.23
+aicpu_version=1.0
+tdt_version=1.0
+log_version=1.0
+prof_version=2.0
+dvppkernels_version=1.1
+tsfw_version=1.0
+Innerversion=V100R001C23SPC006B220
+compatible_version=[V100R001C19],[V100R001C20],[V100R001C21],[V100R001C22],[V100R001C23]
+compatible_version_fw=[7.0.0,8.9.9]
+package_version=25.5.1
+
+=== Python Packages & Fused Ops ===
+torch: 2.10.0+cpu
+torch_npu: 2.10.0.post7
+vllm: 0.34.0
+vllm_omni: 0.34.0+npu
+av: 19.0.2
+diffusers: 0.42.0
+transformers: 5.19.0
+torch_npu.npu_rotary_mul: True
+torch_npu.npu_rms_norm: True
+torch_npu.npu_swiglu: True
+torch_npu.npu_moe_gating_top_k: True
+torch_npu.npu_moe_init_routing_v2: True
+torch_npu.npu_grouped_matmul: True
+torch_npu.npu_fusion_attention: True
+torch_npu.npu_quant_matmul: True
+torch_npu.npu_dynamic_quant: True
+mindiesd.sparse_attention: True
+
+=== NPU Mapping ===
+NPU ID                         Chip ID                        Chip Logic ID                  Chip Phy-ID                    Chip Name                     
+	0                              0                              0                              0                              Ascend910
+	0                              1                              1                              1                              Ascend910
+	0                              2                              -                              -                              Mcu                           
+	1                              0                              2                              2                              Ascend910
+	1                              1                              3                              3                              Ascend910
+	1                              2                              -                              -                              Mcu                           
+	2                              0                              4                              4                              Ascend910
+	2                              1                              5                              5                              Ascend910
+	2                              2                              -                              -                              Mcu                           
+	3                              0                              6                              6                              Ascend910
+	3                              1                              7                              7                              Ascend910
+	3                              2                              -                              -                              Mcu                           
+	4                              0                              8                              8                              Ascend910
+	4                              1                              9                              9                              Ascend910
+	4                              2                              -                              -                              Mcu                           
+	5                              0                              10                             10                             Ascend910
+	5                              1                              11                             11                             Ascend910
+	5                              2                              -                              -                              Mcu                           
+	6                              0                              12                             12                             Ascend910
+	6                              1                              13                             13                             Ascend910
+	6                              2                              -                              -                              Mcu                           
+	7                              0                              14                             14                             Ascend910
+	7                              1                              15                             15                             Ascend910
+	7                              2                              -                              -                              Mcu
+
+=== LingBot-Video Repo Commit ===
+dd5c231e793406c6a8893e9e4307008a9c2adfe4
