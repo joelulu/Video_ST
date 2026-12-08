@@ -21,3 +21,5 @@ omni-dmd*/
 *.nsys-rep
 overlay/
 *.tmp
+kernel_meta/
+*.pid

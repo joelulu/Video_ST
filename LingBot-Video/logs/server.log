@@ -1,0 +1,156 @@
+[W1207 23:48:27.629019681 FunctionLoader.cpp:48] Warning: LD_PRELOAD detected, FunctionLoader prefers RTLD_DEFAULT for symbol resolution. (function operator())
+[W1207 23:48:30.608665943 FunctionLoader.cpp:48] Warning: LD_PRELOAD detected, FunctionLoader prefers RTLD_DEFAULT for symbol resolution. (function operator())
+/usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:13: FutureWarning: triton.language.extra.cann.extension.atan2 is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.atan2 instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.atan2")
+/usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:13: FutureWarning: triton.language.extra.cann.extension.atan2 is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.atan2 instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.atan2")
+/usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:35: FutureWarning: triton.language.extra.cann.extension.isfinited is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.isfinited instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.isfinited")
+/usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:35: FutureWarning: triton.language.extra.cann.extension.isfinited is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.isfinited instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.isfinited")
+/usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:49: FutureWarning: triton.language.extra.cann.extension.finitef is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.finitef instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.finitef")
+/usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:49: FutureWarning: triton.language.extra.cann.extension.finitef is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.finitef instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.finitef")
+Loading weights:   0%|          | 0/713 [00:00<?, ?it/s]Loading weights: 100%|██████████| 713/713 [00:00<00:00, 8268.83it/s]
+[rank0]:[W1207 23:48:39.780237223 NPUCachingAllocator.cpp:204] Warning: The current CANN and HDK(driver) versions require processing for 32 padding size, with memory allocation. (function operator())
+/usr/local/python3.12.13/lib/python3.12/site-packages/torch/distributed/c10d_logger.py:83: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.
+  return func(*args, **kwargs)
+2026-12-07 23:49:31,032 [rank 35945] INFO lingbot_a3_server: Rank 1/2 initialized on npu:1 in 53.12s
+2026-12-07 23:49:31,032 [rank 35944] INFO lingbot_a3_server: Rank 0/2 initialized on npu:0 in 53.12s
+2026-12-07 23:49:31,032 [rank 35945] INFO lingbot_a3_server: Worker rank 1/2 ready and waiting for requests.
+2026-12-07 23:50:38,493 [rank 35944] INFO lingbot_a3_server: [vid-b9045b37d2a6] 832x480 frames=121 total=46.440s (text=0.339s dit=37.202s vae=8.584s enc=0.278s)
+2026-12-07 23:51:19,931 [rank 35944] INFO lingbot_a3_server: [vid-0df1cdc11ed0] 832x480 frames=121 total=39.644s (text=0.071s dit=36.072s vae=3.116s enc=0.279s)
+2026-12-07 23:52:01,346 [rank 35944] INFO lingbot_a3_server: [vid-b5557fa1c81d] 832x480 frames=121 total=39.594s (text=0.067s dit=36.075s vae=3.115s enc=0.280s)
+2026-12-07 23:52:42,873 [rank 35944] INFO lingbot_a3_server: [vid-bf76dd96fc3f] 832x480 frames=121 total=39.653s (text=0.067s dit=36.138s vae=3.117s enc=0.278s)
+2026-12-07 23:53:24,422 [rank 35944] INFO lingbot_a3_server: [vid-0e8802d32243] 832x480 frames=121 total=39.746s (text=0.066s dit=36.170s vae=3.113s enc=0.280s)
+2026-12-07 23:54:05,839 [rank 35944] INFO lingbot_a3_server: [vid-28e73beedbaa] 832x480 frames=121 total=39.599s (text=0.076s dit=36.127s vae=3.114s enc=0.241s)
+2026-12-07 23:54:47,267 [rank 35944] INFO lingbot_a3_server: [vid-f0733905b72d] 832x480 frames=121 total=39.607s (text=0.073s dit=36.136s vae=3.118s enc=0.241s)
+2026-12-07 23:55:28,698 [rank 35944] INFO lingbot_a3_server: [vid-b747a51d5d1e] 832x480 frames=121 total=39.609s (text=0.073s dit=36.136s vae=3.118s enc=0.244s)
+2026-12-07 23:56:10,237 [rank 35944] INFO lingbot_a3_server: [vid-f9079e89b6ef] 832x480 frames=121 total=39.633s (text=0.073s dit=36.159s vae=3.119s enc=0.242s)
+2026-12-07 23:56:51,716 [rank 35944] INFO lingbot_a3_server: [vid-158257901a11] 832x480 frames=121 total=39.664s (text=0.073s dit=36.185s vae=3.121s enc=0.244s)
+2026-12-07 23:57:33,619 [rank 35944] INFO lingbot_a3_server: [vid-29222865c89d] 832x480 frames=121 total=40.112s (text=0.096s dit=36.609s vae=3.122s enc=0.246s)
+2026-12-07 23:58:15,538 [rank 35944] INFO lingbot_a3_server: [vid-ecb8d32e8f79] 832x480 frames=121 total=40.122s (text=0.091s dit=36.625s vae=3.122s enc=0.245s)
+2026-12-07 23:58:57,492 [rank 35944] INFO lingbot_a3_server: [vid-2466fa1702c1] 832x480 frames=121 total=40.115s (text=0.090s dit=36.619s vae=3.121s enc=0.246s)
+2026-12-07 23:59:39,454 [rank 35944] INFO lingbot_a3_server: [vid-b6ea4e09ee7e] 832x480 frames=121 total=40.130s (text=0.090s dit=36.633s vae=3.120s enc=0.247s)
+2026-12-08 00:00:21,414 [rank 35944] INFO lingbot_a3_server: [vid-f59e36d5d857] 832x480 frames=121 total=40.135s (text=0.091s dit=36.637s vae=3.121s enc=0.247s)
+2026-12-08 00:01:28,105 [rank 35944] INFO lingbot_a3_server: [vid-1e5ef4f12075] 832x480 frames=121 total=38.642s (text=0.045s dit=35.240s vae=3.123s enc=0.197s)
+2026-12-08 00:02:07,265 [rank 35944] INFO lingbot_a3_server: [vid-67d79aeff6b4] 832x480 frames=121 total=39.039s (text=0.053s dit=35.507s vae=3.141s enc=0.285s)
+2026-12-08 00:02:46,050 [rank 35944] INFO lingbot_a3_server: [vid-a0dcaf0a813b] 832x480 frames=121 total=38.634s (text=0.060s dit=35.130s vae=3.121s enc=0.259s)
+2026-12-08 00:03:25,255 [rank 35944] INFO lingbot_a3_server: [vid-54dedf9370f3] 832x480 frames=121 total=39.110s (text=0.047s dit=35.573s vae=3.117s enc=0.322s)
+2026-12-08 00:04:03,644 [rank 35944] INFO lingbot_a3_server: [vid-cebd3e45684e] 832x480 frames=121 total=38.265s (text=0.053s dit=34.809s vae=3.119s enc=0.246s)
+2026-12-08 00:04:42,360 [rank 35944] INFO lingbot_a3_server: [vid-81996ab7d0ce] 832x480 frames=121 total=38.602s (text=0.052s dit=35.183s vae=3.115s enc=0.204s)
+2026-12-08 00:05:21,052 [rank 35944] INFO lingbot_a3_server: [vid-da05051a8fef] 832x480 frames=121 total=38.609s (text=0.053s dit=35.185s vae=3.120s enc=0.211s)
+2026-12-08 00:05:59,806 [rank 35944] INFO lingbot_a3_server: [vid-58bb8aff51c6] 832x480 frames=121 total=38.660s (text=0.050s dit=35.220s vae=3.119s enc=0.227s)
+2026-12-08 00:06:38,572 [rank 35944] INFO lingbot_a3_server: [vid-787020a72ba5] 832x480 frames=121 total=38.645s (text=0.049s dit=35.210s vae=3.119s enc=0.225s)
+2026-12-08 00:07:17,076 [rank 35944] INFO lingbot_a3_server: [vid-817bb7af972c] 832x480 frames=121 total=38.407s (text=0.051s dit=34.913s vae=3.115s enc=0.289s)
+2026-12-08 00:07:55,944 [rank 35944] INFO lingbot_a3_server: [vid-1bcb11affce4] 832x480 frames=121 total=38.693s (text=0.051s dit=35.296s vae=3.116s enc=0.186s)
+[rank1]: Traceback (most recent call last):
+[rank1]:   File "/data/mllm_test/joe/Video_ST/LingBot-Video/inference.py", line 192, in <module>
+[rank1]:     raise SystemExit(main())
+[rank1]:                      ^^^^^^
+[rank1]:   File "/data/mllm_test/joe/Video_ST/LingBot-Video/inference.py", line 187, in main
+[rank1]:     run_worker_loop(pipeline)
+[rank1]:   File "/data/mllm_test/joe/Video_ST/LingBot-Video/inference.py", line 154, in run_worker_loop
+[rank1]:     req_dict = pipeline.recv_request()
+[rank1]:                ^^^^^^^^^^^^^^^^^^^^^^^
+[rank1]:   File "/data/mllm_test/joe/Video_ST/LingBot-Video/src/pipeline.py", line 51, in recv_request
+[rank1]:     dist.broadcast_object_list(obj_list, src=0)
+[rank1]:   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/distributed/c10d_logger.py", line 83, in wrapper
+[rank1]:     return func(*args, **kwargs)
+[rank1]:            ^^^^^^^^^^^^^^^^^^^^^
+[rank1]:   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/distributed/distributed_c10d.py", line 3778, in broadcast_object_list
+[rank1]:     torch.sum(object_sizes_tensor).item(),  # type: ignore[arg-type]
+[rank1]:     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[rank1]: RuntimeError: operator():../torch_npu/csrc/aten/common/LocalScalarDenseNpu.cpp:23 NPU function error: c10_npu::acl::AclrtSynchronizeStreamWithTimeout(copy_stream), error code is 507001
+[rank1]: [ERROR] 2026-12-08-00:38:47 (PID:35945, Device:1, RankID:1) ERR00100 PTA call acl api failed
+[rank1]: [Error]: An internal error occurs in the task scheduler module on the device. 
+[rank1]:         Rectify the fault based on the error information in the ascend log.
+[rank1]: [PID: 35945] 2026-12-08-00:38:47.469.674 Communication_Error_Timeout(EI0002): A timeout occurs when the Notify register waits for execution. Waiting peer rank: 4294967295; task information: streamID:[50], taskID[64465], taskType[Notify Wait], tag[Broadcast_group_name_0NHRBroadCastRingFor91093Executor_device], AlgType(level 0-1-2):[ring-NHR-NHR].; communication operator information: notify id:[0x000000000000080d], stage:[0], remote rank:[local]; communicator: none.
+[rank1]:         Possible Cause: 1. An exception occurs during the execution on some NPUs in the cluster. As a result, collective communication operation failed.
+[rank1]: 2. The execution speed on some NPU in the cluster is too slow to complete a communication operation within the timeout interval. (The default timeout interval is 1800s. You can set the interval by using HCCL_EXEC_TIMEOUT.)
+[rank1]: 3. The number of training samples of each NPU is inconsistent.
+[rank1]: 4. Packet loss or other connectivity problems occur on the communication link.
+[rank1]:         Solution: 1. If this error is reported on only some ranks, check other ranks for earlier errors and investigate the first reported error.
+[rank1]: 2. If this error is reported on all ranks, verify that the collective operation type, data count and data type are consistent across all ranks.
+[rank1]: 3. Check whether the error reporting time difference between ranks exceeds HCCL_EXEC_TIMEOUT (1800s by default). If so, investigate the execution gap between ranks or increase HCCL_EXEC_TIMEOUT if necessary.
+[rank1]: 4. Check for CQE errors in the plog (grep -rn 'error cqe'). If so, check the network connection status.
+[rank1]: 5. For detailed troubleshooting guidance, search for the keyword "EI0002" on https://www.hiascend.com/document/.
+[rank1]: TraceBack (most recent call last):
+[rank1]:         The error from device(chipId:4, dieId:1), serial number is 1, notify wait timeout occurred during task execution, stream_id:50, sq_id:50, task_id:64465, notify_id=2061, timeout=1836s.[FUNC:ProcessStarsWaitTimeoutErrorInfo][FILE:device_error_proc.cc][LINE:1207]
+[rank1]:         Error task reported by the device stream.[FUNC:ProcessStarsWaitTimeoutErrorInfo][FILE:device_error_proc.cc][LINE:1226]
+[rank1]:         The error from device(chipId:4, dieId:1), serial number is 2, notify wait timeout occurred during task execution, stream_id:90, sq_id:90, task_id:7522, notify_id=2174, timeout=1836s.[FUNC:ProcessStarsWaitTimeoutErrorInfo][FILE:device_error_proc.cc][LINE:1207]
+[rank1]:         The error from device(chipId:4, dieId:1), serial number is 3, notify wait timeout occurred during task execution, stream_id:45, sq_id:4, task_id:35574, notify_id=2177, timeout=1863s.[FUNC:ProcessStarsWaitTimeoutErrorInfo][FILE:device_error_proc.cc][LINE:1207]
+[rank1]:         A timeout occurs when the Notify register waits for execution. Waiting peer rank: 4294967295; task information: streamID:[50], taskID[64465], taskType[Notify Wait], tag[Broadcast_group_name_0NHRBroadCastRingFor91093Executor_device], AlgType(level 0-1-2):[ring-NHR-NHR].; communication operator information: notify id:[0x000000000000080d], stage:[0], remote rank:[local]; communicator: none.
+[rank1]:         rtStreamSynchronizeWithTimeout execution failed, reason=hccl other error[FUNC:FuncErrorReason][FILE:error_message_manage.cc][LINE:76]
+
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582] Failed to shutdown process group during NPU exit.
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582] Traceback (most recent call last):
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582]   File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch_npu/distributed/distributed_c10d.py", line 580, in _destructor_process_group
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582]     pg_to_shutdown.shutdown()
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582] RuntimeError: synchronize:../torch_npu/csrc/core/npu/NPUStream.cpp:414 NPU function error: c10_npu::acl::AclrtSynchronizeStreamWithTimeout(stream()), error code is 507001
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582] [ERROR] 2026-12-08-00:38:47 (PID:35945, Device:1, RankID:1) ERR00100 PTA call acl api failed
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582] [Error]: An internal error occurs in the task scheduler module on the device. 
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582]         Rectify the fault based on the error information in the ascend log.
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582] EE9999: Internal error!
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582] EE9999[PID: 35945] 2026-12-08-00:38:47.481.183 (EE9999):  rtStreamSynchronizeWithTimeout execution failed, reason=hccl other error[FUNC:FuncErrorReason][FILE:error_message_manage.cc][LINE:76]
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582] TraceBack (most recent call last):
+[rank1]:W1208 00:38:47.481000 35945 site-packages/torch_npu/distributed/distributed_c10d.py:582] 
+[E1208 00:38:47.559456093 ProcessGroupHCCL.cpp:2104] [Rank 1] HCCL watchdog thread terminated with exception: 
+[ERROR] 2026-12-08-00:38:47 (PID:35945, Device:1, RankID:1) ERR02005 DIST internal error
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  [Rank 1] HCCL watchdog thread terminated with exception: 
+[ERROR] 2026-12-08-00:38:47 (PID:35945, Device:1, RankID:1) ERR02005 DIST internal error
+W1208 00:38:50.452000 35920 site-packages/torch/distributed/elastic/multiprocessing/api.py:1010] Sending process 35944 closing signal SIGTERM
+rm: cannot remove '/data/mllm_test/joe/Video_ST/LingBot-Video/kernel_meta/kernel_meta_temp_6310875225331572980': Directory not empty
+[ERROR] TBE Subprocess[task_distribute] raised error[], main process disappeared!
+[ERROR] TBE Subprocess[task_distribute] raised error[], main process disappeared!
+[ERROR] TBE Subprocess[task_distribute] raised error[], main process disappeared!
+[ERROR] TBE Subprocess[task_distribute] raised error[], main process disappeared!
+[ERROR] TBE Subprocess[task_distribute] raised error[], main process disappeared!
+[ERROR] TBE Subprocess[task_distribute] raised error[], main process disappeared!
+[ERROR] TBE Subprocess[task_distribute] raised error[], main process disappeared!
+[ERROR] TBE Subprocess[task_distribute] raised error[], main process disappeared!
+/usr/local/python3.12.13/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 30 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
+W1208 00:39:20.453000 35920 site-packages/torch/distributed/elastic/multiprocessing/api.py:1029] Unable to shutdown process 35944 via 15, forcefully exiting via 9
+E1208 00:39:20.461000 35920 site-packages/torch/distributed/elastic/multiprocessing/api.py:984] failed (exitcode: -6) local_rank: 1 (pid: 35945) of binary: /usr/local/python3.12.13/bin/python3
+Traceback (most recent call last):
+  File "/usr/local/python3.12.13/bin/torchrun", line 6, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/errors/__init__.py", line 362, in wrapper
+    return f(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^
+  File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/distributed/run.py", line 991, in main
+    run(args)
+  File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/distributed/run.py", line 982, in run
+    elastic_launch(
+  File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/distributed/launcher/api.py", line 170, in __call__
+    return launch_agent(self._config, self._entrypoint, list(args))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/python3.12.13/lib/python3.12/site-packages/torch/distributed/launcher/api.py", line 317, in launch_agent
+    raise ChildFailedError(
+torch.distributed.elastic.multiprocessing.errors.ChildFailedError: 
+============================================================
+/data/mllm_test/joe/Video_ST/LingBot-Video/inference.py FAILED
+------------------------------------------------------------
+Failures:
+[1]:
+  time      : 2026-12-08_00:39:20
+  host      : liteserver-hps-b940-00002.novalocal
+  rank      : 0 (local_rank: 0)
+  exitcode  : -9 (pid: 35944)
+  error_file: <N/A>
+  traceback : Signal 9 (SIGKILL) received by PID 35944
+------------------------------------------------------------
+Root Cause (first observed failure):
+[0]:
+  time      : 2026-12-08_00:38:50
+  host      : liteserver-hps-b940-00002.novalocal
+  rank      : 1 (local_rank: 1)
+  exitcode  : -6 (pid: 35945)
+  error_file: <N/A>
+  traceback : Signal 6 (SIGABRT) received by PID 35945
+============================================================
+[ERROR] 2026-12-08-00:39:20 (PID:35920, Device:-1, RankID:-1) ERR99999 UNKNOWN applicaiton exception
