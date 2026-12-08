@@ -1,0 +1,37 @@
+{
+  "gate": "FAIL",
+  "mean_steady_e2e_s": null,
+  "mean_psnr_db": 13.163,
+  "min_psnr_db": 12.678,
+  "mean_ssim": 0.40467,
+  "min_ssim": 0.36196,
+  "peak_hbm_mb": {},
+  "thresholds": {
+    "min_psnr": 26.0,
+    "min_ssim": 0.88,
+    "max_hbm_mb": 59392
+  },
+  "cases": {
+    "example_1": {
+      "frames": 121,
+      "width": 832,
+      "height": 480,
+      "psnr_db": 13.3645,
+      "ssim": 0.36196
+    },
+    "example_2": {
+      "frames": 121,
+      "width": 832,
+      "height": 480,
+      "psnr_db": 13.4463,
+      "ssim": 0.47748
+    },
+    "example_3": {
+      "frames": 121,
+      "width": 832,
+      "height": 480,
+      "psnr_db": 12.6781,
+      "ssim": 0.37458
+    }
+  }
+}

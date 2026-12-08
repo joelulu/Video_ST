@@ -1,0 +1,26 @@
+{
+  "aisbench_commit": "6af960100be4ba9e41c26f9676284bd3d77c7557",
+  "status": "partial_15_of_16_vbench_color_failed",
+  "error": "vbench_color raised ZeroDivisionError (video_count=0 in GRiT detection on a white clock-0.mp4)",
+  "vbench_quality": 75.94,
+  "vbench_semantic": 41.4,
+  "vbench_total": 69.03,
+  "dimensions": {
+    "aesthetic_quality": 51.29,
+    "appearance_style": 24.6,
+    "background_consistency": 91.42,
+    "color": null,
+    "dynamic_degree": 0.0,
+    "human_action": 100.0,
+    "imaging_quality": 74.26,
+    "motion_smoothness": 99.3,
+    "multiple_objects": 0.0,
+    "object_class": 0.0,
+    "overall_consistency": 6.95,
+    "scene": 0.0,
+    "spatial_relationship": 100.0,
+    "subject_consistency": 85.83,
+    "temporal_flickering": 99.19,
+    "temporal_style": 24.53
+  }
+}

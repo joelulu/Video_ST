@@ -1,0 +1,4 @@
+case,psnr_db,ssim,steady_e2e_s
+example_1,13.3645,0.36196,
+example_2,13.4463,0.47748,
+example_3,12.6781,0.37458,

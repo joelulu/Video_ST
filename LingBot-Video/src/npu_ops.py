@@ -242,16 +242,15 @@ def moe_gating_top_k(
 def moe_local_experts_forward(
     x_all: torch.Tensor,
     top_idx_all: torch.Tensor,
-    top_w_all_bf16: torch.Tensor,
+    top_w_all: torch.Tensor,
     w13_nz: torch.Tensor,
     w2_nz: torch.Tensor,
     expert_start: int,
     expert_end: int,
     num_experts: int = 128,
 ) -> torch.Tensor:
-    """Execute local-rank MoE experts [expert_start, expert_end) with A3 fused kernels."""
+    """Execute local-rank MoE experts [expert_start, expert_end) and return BF16 combine."""
     num_tokens, hidden_size = x_all.shape
-    top_k = top_idx_all.shape[1]
     if (
         torch_npu is not None
         and x_all.device.type == "npu"
@@ -291,11 +290,12 @@ def moe_local_experts_forward(
             group_list_type=1,
         )[0]
         in_range = (top_idx_all >= expert_start) & (top_idx_all < expert_end)
-        w_masked = torch.where(in_range, top_w_all_bf16, torch.zeros_like(top_w_all_bf16))
+        w_bf16 = top_w_all if top_w_all.dtype == h_out.dtype else top_w_all.to(h_out.dtype)
+        w_masked = torch.where(in_range, w_bf16, torch.zeros_like(w_bf16))
         return torch_npu.npu_moe_token_unpermute(h_out, exp_row_idx.clamp(min=0), probs=w_masked)
 
     # PyTorch fallback for CPU or non-A3 environments (w13_nz is [local_E, H, 2I], w2_nz is [local_E, I, H]).
-    out = torch.zeros((num_tokens, hidden_size), dtype=torch.float32, device=x_all.device)
+    out = torch.zeros((num_tokens, hidden_size), dtype=x_all.dtype, device=x_all.device)
     for local_i, global_i in enumerate(range(expert_start, expert_end)):
         tok_mask = top_idx_all == global_i
         if not tok_mask.any():
@@ -306,6 +306,6 @@ def moe_local_experts_forward(
         gate, up = h13.chunk(2, dim=-1)
         h = F.silu(gate.float()) * up.float()
         y_e = h.to(x_all.dtype) @ w2_nz[local_i]
-        w_e = top_w_all_bf16[tok_idx, k_idx].float().unsqueeze(-1)
-        out.index_add_(0, tok_idx, y_e.float() * w_e)
-    return out.to(x_all.dtype)
+        w_e = top_w_all[tok_idx, k_idx].to(x_all.dtype).unsqueeze(-1)
+        out.index_add_(0, tok_idx, y_e * w_e)
+    return out

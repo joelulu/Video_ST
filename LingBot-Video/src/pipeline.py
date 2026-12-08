@@ -128,7 +128,8 @@ class LingBotA3Pipeline:
             _sync_device(self.device)
             t_dit0 = time.perf_counter()
             for ts in self.scheduler.timesteps:
-                ts_batch = ts.to(device=self.device, dtype=torch.float32).unsqueeze(0)
+                sigma_bf16 = (ts.float() / 1000.0).to(torch.bfloat16)
+                ts_batch = (sigma_bf16 * 1000.0).float().unsqueeze(0).to(self.device)
                 noise_pred = self.dit(latents, ts_batch, prompt_embeds, rope_cos_loc, rope_sin_loc, s_orig)
                 if self.rank == 0:
                     latents = self.scheduler.step(noise_pred, ts, latents, generator=generator)

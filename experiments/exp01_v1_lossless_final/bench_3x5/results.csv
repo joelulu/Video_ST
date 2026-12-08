@@ -1,0 +1,5 @@
+case,e2e_latency_seconds
+example_1,40.106
+example_2,40.216
+example_3,40.906
+mean,40.409

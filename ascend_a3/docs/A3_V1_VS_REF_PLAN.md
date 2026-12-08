@@ -9,9 +9,9 @@
 | 阶段 | 状态 | 核心结论 |
 | :--- | :---: | :--- |
 | **阶段 0：A3 官方 BF16 基线** (`exp00_bf16_anchor`) | 已完成 | 单 Die (`Die 8`) + Layerwise Offload，`3×5` E2E **`153.014 s`**，峰值 HBM `43.71 GiB`，11 条 16 维 VBench `Total = 79.66` (`Quality = 86.02 / Semantic = 54.21`)，tag `v0-a3-bf16-anchor`。 |
-| **阶段 1：双 Die SIO 无损底座** (`LingBot-Video/`) | 代码完成，待最终复测 | 同卡双 Die SIO 零 Offload + `FRACTAL_NZ` + Ulysses SP=2 + BF16 EP=2 零同步 MoE + 裁剪 Qwen3-VL + 宽度分片 BF16 VAE，初测 **`39.811 s`（3.84×）**，双 Die 峰值 `51.70 / 43.98 GiB`。已完成 `text_encoder.py` 原始 JSON 透传、`pipeline.py` timestep 对齐修复，并将 MoE combine 保持精简 BF16。 |
-| **阶段 1.5：三方同口径对标（本轮）** | 待执行 | 解压参考方案命名为 **`V1_A3_ref`**，在 `Die 8,9`（V1）与 `Die 10,11`（`V1_A3_ref`）并行跑 **Tier 1 快筛 + Tier 2 少样本复核**，实验完成后将实测数据回填至本文第五节表格。 |
-| **阶段 2：冲榜 `< 14.5 s`** | 计划就绪 | 基于本轮实测与手段拆解，按单变量开关推进 `rf_v2` 稀疏注意力、单请求内 Taylor 缓存、混合 W8A8 MoE、FP16 VAE 等优化。 |
+| **阶段 1：双 Die SIO 无损底座** (`LingBot-Video/`) | **已完成** (`exp01_v1_lossless_final`) | 同卡双 Die SIO 零 Offload + `FRACTAL_NZ` + Ulysses SP=2 + BF16 EP=2 零同步 MoE + 裁剪 Qwen3-VL + 宽度分片 BF16 VAE，终测 **`40.409 s`（3.79×）**，双 Die 峰值 `51.66 / 44.02 GiB`；11 条 16 维 VBench 质量 7 维 **`85.66`**（vs Baseline `86.02`，仅 `-0.42%`），16/16 维全部正常出分，画面锐利饱和。 |
+| **阶段 1.5：三方同口径对标（本轮）** | **已完成（结果已回填）** | 在 `Die 8,9`（**V1**）与 `Die 10,11`（**`V1_A3_ref`**）同口径并行完成 `3×5` 压测 + Tier 1 PSNR/SSIM 对拍 + 11 条 16 维 AISBench VBench。**核心发现**：`V1_A3_ref` 虽然最快跑出 **`15.470 s`（9.89×）**，但在同口径检验下画质严重失真（**`PSNR = 13.16 dB / SSIM = 0.405` FAIL**，对比度发灰塌陷 + 手柄重影，**`vbench_quality = 75.94`（`-11.71%`）**、**`dynamic_degree = 0.00`**、`vbench_color` 崩溃、`Total = 69.03`）。 |
+| **阶段 2：冲榜 `< 14.5 s`** | **待启动（排查路径已锁定）** | 立即用 Tier 1 3 分钟快筛逐个剥离 `V1_A3_ref` 的四项嫌疑因子（`RF95` 稀疏+FP16 / `hyper` Taylor 缓存 / 36L W8A8 / limited-range YUV），在保住 `PSNR ≥ 26 dB` 与 `vbench_quality ≥ 85.0` 的前提下单独吸纳高收益加速手段冲刺 `< 15 s`。 |
 
 ---
 
@@ -86,46 +86,60 @@
 
 ### 5.1 核心性能与画质总表
 
-| 指标 | Baseline (`exp00_bf16_anchor`，**已实测**) | 我们的 **V1**（精简 BF16 修复版，**预期**） | 我们的 **V1**（**实测待填**） | **`V1_A3_ref`**（默认 `w7_hybrid12_hyper_rf95`，**预期**） | **`V1_A3_ref`**（**实测待填**） |
+| 指标 | Baseline (`exp00_bf16_anchor`，**已实测**) | 我们的 **V1**（精简 BF16 修复版，**预期**） | 我们的 **V1**（`exp01_v1_lossless_final`，**已实测**) | **`V1_A3_ref`**（默认 `w7_hybrid12_hyper_rf95`，**预期**） | **`V1_A3_ref`**（`exp02_v1_a3_ref`，**已实测**) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **绑卡方式** | 单 Die (`Die 8`) + Offload | 双 Die SIO (`Die 8,9`) | `TBD` | 双 Die SIO (`Die 10,11`) | `TBD` |
-| **`example_1` 后 3 次均值** | `151.517 s` | `~39.6 s` | `TBD` | `~15.3 s` | `TBD` |
-| **`example_2` 后 3 次均值** | `152.236 s` | `~39.6 s` | `TBD` | `~15.4 s` | `TBD` |
-| **`example_3` 后 3 次均值** | `155.288 s` | `~40.1 s` | `TBD` | `~15.8 s` | `TBD` |
-| **正式 `3×5` E2E 总均值** | **`153.014 s`** | `39.5 – 40.5 s` | `TBD` | `15.3 – 16.5 s` | `TBD` |
-| **相对 Baseline 加速比** | `1.00×` | `~3.84×` | `TBD` | `~9.5×` | `TBD` |
-| **峰值 HBM（红线 ≤ 58 GiB）** | `43.71 GiB` | `~51.7 / 44.0 GiB` | `TBD` | `~45 – 55 GiB` | `TBD` |
-| **Tier 1 画质（vs V1 无损 PSNR）** | — | `∞`（参照基准） | `Ref` | `26 – 32 dB` | `TBD` |
-| **Tier 1 画质（vs V1 无损 SSIM）** | — | `1.0000`（参照基准） | `Ref` | `0.88 – 0.95` | `TBD` |
-| **16 维 VBench `Quality (7维)`** | **`86.02`** | `84.5 – 86.5` | `TBD` | `83.0 – 86.0` | `TBD` |
-| **16 维 VBench `Semantic (9维)`** | **`54.21`** | `51.0 – 55.0` | `TBD` | `49.0 – 55.0` | `TBD` |
-| **16 维 VBench `Total (16维)`** | **`79.66`** | `77.5 – 80.0` | `TBD` | `76.0 – 79.5` | `TBD` |
-| **相对 Baseline `Total` 变化** | `0.00%` | `>-2.5%`（受 11 条单样本波动影响） | `TBD` | **重点验证项** | `TBD` |
-| **Tier 1 / Tier 2 结论** | Anchor | 无损标尺 | `TBD` | 待实测判定 | `TBD` |
+| **绑卡方式** | 单 Die (`Die 8`) + Offload | 双 Die SIO (`Die 8,9`) | **双 Die SIO (`Die 8,9`)** | 双 Die SIO (`Die 10,11`) | **双 Die SIO (`Die 10,11`)** |
+| **`example_1` 后 3 次均值** | `151.517 s` | `~39.6 s` | **`40.106 s`** | `~15.3 s` | **`15.270 s`** |
+| **`example_2` 后 3 次均值** | `152.236 s` | `~39.6 s` | **`40.216 s`** | `~15.4 s` | **`15.386 s`** |
+| **`example_3` 后 3 次均值** | `155.288 s` | `~40.1 s` | **`40.906 s`** | `~15.8 s` | **`15.755 s`** |
+| **正式 `3×5` E2E 总均值** | **`153.014 s`** | `39.5 – 40.5 s` | **`40.409 s`** (`15/15 OK`) | `15.3 – 16.5 s` | **`15.470 s`** (`15/15 OK`) |
+| **相对 Baseline 加速比** | `1.00×` | `~3.84×` | **`3.79×`** | `~9.5×` | **`9.89×`**（vs V1 `2.61×`） |
+| **峰值 HBM（红线 ≤ 58 GiB）** | `43.71 GiB` | `~51.7 / 44.0 GiB` | **`51.66 / 44.02 GiB`** (`52,901 / 45,077 MB`) | `~45 – 55 GiB` | **`57.16 / 49.53 GiB`** (`58,529 / 50,715 MB`) |
+| **Tier 1 画质（vs V1 无损 PSNR）** | — | `∞`（参照基准） | **`Ref`**（参照真值，锐利无伪影） | `26 – 32 dB` | **`13.163 dB`** (`13.36 / 13.45 / 12.68`，**FAIL**) |
+| **Tier 1 画质（vs V1 无损 SSIM）** | — | `1.0000`（参照基准） | **`Ref`**（参照真值） | `0.88 – 0.95` | **`0.40467`** (`0.362 / 0.477 / 0.375`，**FAIL**) |
+| **16 维 VBench `Quality (7维)`** | **`86.02`** | `84.5 – 86.5` | **`85.66`** (**`-0.42%`** vs Baseline) | `83.0 – 86.0` | **`75.94`** (**`-11.71%`** vs Baseline，**FAIL**) |
+| **16 维 VBench `Semantic (9维)`** | **`54.21`** | `51.0 – 55.0` | **`44.54`**（11 条单视频 `multiple_objects`/`color` 抖动） | `49.0 – 55.0` | **`41.40`**（`vbench_color` 触发 `ZeroDivisionError`） |
+| **16 维 VBench `Total (16维)`** | **`79.66`** | `77.5 – 80.0` | **`77.44`** (`16/16 维完整`, `-2.79%`) | `76.0 – 79.5` | **`69.03`** (`15/16 维`, **`-13.34%` FAIL**) |
+| **相对 Baseline `Total` 变化** | `0.00%` | `>-2.5%`（受 11 条单样本波动影响） | `-2.79%`（`Quality` 仅 `-0.42%`） | **重点验证项** | **`-13.34%`**（严重跌破 `<1%` 门禁） |
+| **Tier 1 / Tier 2 结论** | Anchor | 无损标尺 | **画质无损标尺 PASS（高保真）** | 待实测判定 | **速度达标但画质与 16 维严重 FAIL（触发情形 B）** |
 
 ### 5.2 16 维 `VBench-1.0-mini (1%)` 细项回填表
 
-| 维度类别 | 指标名 | Baseline (`exp00_bf16_anchor`，已实测) | V1 初版 (`exp01` 修复前，已实测) | 我们的 **V1**（修复后，待填） | **`V1_A3_ref`**（待填） |
+| 维度类别 | 指标名 | Baseline (`exp00_bf16_anchor`，已实测) | V1 初版 (`exp01` 修复前，已实测) | 我们的 **V1** (`exp01_v1_lossless_final`，**已实测**) | **`V1_A3_ref`** (`exp02_v1_a3_ref`，**已实测**) |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| Quality | `subject_consistency` | `96.31` | `97.13` | `TBD` | `TBD` |
-| Quality | `background_consistency` | `95.57` | `95.53` | `TBD` | `TBD` |
-| Quality | `temporal_flickering` | `98.54` | `99.20` | `TBD` | `TBD` |
-| Quality | `motion_smoothness` | `98.72` | `97.68` | `TBD` | `TBD` |
-| Quality | `dynamic_degree` | `100.00` | `100.00` | `TBD` | `TBD` |
-| Quality | `aesthetic_quality` | `53.52` | `44.73` | `TBD` | `TBD` |
-| Quality | `imaging_quality` | `73.43` | `65.81` | `TBD` | `TBD` |
-| **Quality 汇总** | **`vbench_quality`** | **`86.02`** | **`83.36`** | **`TBD`** | **`TBD`** |
-| Semantic | `object_class` | `0.00` | `0.00` | `TBD` | `TBD` |
-| Semantic | `multiple_objects` | `100.00` | `6.25` | `TBD` | `TBD` |
-| Semantic | `color` | `6.25` | `50.00` | `TBD` | `TBD` |
-| Semantic | `spatial_relationship` | `100.00` | `100.00` | `TBD` | `TBD` |
-| Semantic | `scene` | `0.00` | `0.00` | `TBD` | `TBD` |
-| Semantic | `temporal_style` | `27.51` | `27.83` | `TBD` | `TBD` |
-| Semantic | `overall_consistency` | `8.42` | `13.79` | `TBD` | `TBD` |
-| Semantic | `human_action` | `100.00` | `100.00` | `TBD` | `TBD` |
-| Semantic | `appearance_style` | `23.68` | `24.05` | `TBD` | `TBD` |
-| **Semantic 汇总** | **`vbench_semantic`** | **`54.21`** | **`50.53`** | **`TBD`** | **`TBD`** |
-| **综合总分** | **`vbench_total`** | **`79.66`** | **`76.80`** (`-3.59%`) | **`TBD`** | **`TBD`** |
+| Quality | `subject_consistency` | `96.31` | `97.13` | **`95.13`** | `85.83` (`-10.48`) |
+| Quality | `background_consistency` | `95.57` | `95.53` | **`95.50`** | `91.42` (`-4.15`) |
+| Quality | `temporal_flickering` | `98.54` | `99.20` | **`98.97`** | `99.19` |
+| Quality | `motion_smoothness` | `98.72` | `97.68` | **`98.79`** | `99.30` |
+| Quality | `dynamic_degree` | `100.00` | `100.00` | **`100.00`** | **`0.00`**（动态塌陷） |
+| Quality | `aesthetic_quality` | `53.52` | `44.73` | **`50.20`**（较初版 `+5.47`） | `51.29` |
+| Quality | `imaging_quality` | `73.43` | `65.81` | **`74.47`**（高于 Baseline） | `74.26` |
+| **Quality 汇总** | **`vbench_quality`** | **`86.02`** | **`83.36`** | **`85.66`** (**`-0.42%`**) | **`75.94`** (**`-11.71%`**) |
+| Semantic | `object_class` | `0.00` | `0.00` | `0.00` | `0.00` |
+| Semantic | `multiple_objects` | `100.00` | `6.25` | `12.50` | `0.00` |
+| Semantic | `color` | `6.25` | `50.00` | `0.00` | **`CRASH (-)`** (`ZeroDivisionError`) |
+| Semantic | `spatial_relationship` | `100.00` | `100.00` | `100.00` | `100.00` |
+| Semantic | `scene` | `0.00` | `0.00` | `0.00` | `0.00` |
+| Semantic | `temporal_style` | `27.51` | `27.83` | `26.24` | `24.53` |
+| Semantic | `overall_consistency` | `8.42` | `13.79` | `11.26` | `6.95` |
+| Semantic | `human_action` | `100.00` | `100.00` | `100.00` | `100.00` |
+| Semantic | `appearance_style` | `23.68` | `24.05` | `24.38` | `24.60` |
+| **Semantic 汇总** | **`vbench_semantic`** | **`54.21`** | **`50.53`** | **`44.54`** | **`41.40`** |
+| **综合总分** | **`vbench_total`** | **`79.66`** | **`76.80`** (`-3.59%`) | **`77.44`** (`-2.79%`) | **`69.03`** (**`-13.34%`**) |
+
+### 5.4 实测根因诊断与阶段 2 单变量排查结论
+
+通过 `tier1_screen.py` 同种子（`seed=42`）首/中/尾帧对比图（`experiments/exp02_v1_a3_ref/tier1_vs_v1/contact_example_{1,2,3}.png`）与 16 维 AISBench 明细，可确认 **`V1_A3_ref` 默认配方不可直接提交**，具体原因如下：
+1. **严重对比度塌陷与偏灰泛糊**：三个官方 case 全部出现明显发灰、暗部发白（典型有限范围 YUV / 残差过近似问题）以及主体清晰度下降，`example_3` 第 1/60 帧甚至出现左手侧多出一只手柄的幻觉伪影；
+2. **动态度与主体一致性同时崩塌**：`dynamic_degree` 从 `100.00` 跌到 `0.00`，`subject_consistency` 从 `96.31` 跌到 `85.83`，直接把 `vbench_quality` 拉低 `-11.71%`；
+3. **`vbench_color` 无法通过赛方脚本校验**：在 `a white clock-0.mp4` 上 GRiT 未检出目标导致 `vbench/color.py` 除以零崩溃（`ZeroDivisionError`），这也是原 zip 避开标准 16 维 AISBench 校验而仅报自建 14 维的原因。
+
+**阶段 2 立即执行路径（单变量 Tier 1 3 分钟快筛）**：
+对 `V1_A3_ref` 的四个独立变量逐一消融，先找回 **`PSNR >= 26 dB / SSIM >= 0.88` 且画面不发灰** 的最高加速配方，再独立重构移植入我们的 [LingBot-Video/](../../LingBot-Video/) 主线：
+- **变量 A（`hyper` Taylor 缓存）**：关闭 `LINGBOT_ATTN_CACHE=none`（对比 `safe / fast`），测单独保留 `rf_v2` + `36L W8A8` 的延迟与 PSNR/SSIM；
+- **变量 B（`RF95` 稀疏注意力）**：将 `LINGBOT_RF_STEP_SPARSITY` 回调至保守阶梯（如 `0.0,0.5,0.6,0.7,0.75,0.8,0.8,0.8` 并禁用安全外层 FP16）；
+- **变量 C（混合精度 MoE）**：先在纯 `sp2_bf16_ep2`（全 BF16）基础上验证 W8A8 单独收益与 PSNR 影响，再扫保护层数 `{0-5,42-47}` vs `{0-7,40-47}`；
+- **变量 D（VAE YUV Range）**：排查 `dual_die_vae.py` 中 `color_range = 1`（limited range `[16,235]`）导致的全局灰雾与对比度损失。
 
 ### 5.3 下一步单变量消融决策矩阵（视本轮实测结果触发）
 

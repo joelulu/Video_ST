@@ -1,0 +1,14 @@
+{
+  "model_id": "lingbot-video-moe-dmd-30b-a3b",
+  "case_last_three_mean_seconds": {
+    "example_1": 15.27,
+    "example_2": 15.386,
+    "example_3": 15.755
+  },
+  "overall_mean_seconds": 15.47,
+  "peak_hbm_mb": {
+    "10": 58529,
+    "11": 50715
+  },
+  "failed_requests": 0
+}

@@ -278,6 +278,7 @@ class LingBotA3DiT(nn.Module):
         rope_cos_local: torch.Tensor,  # [1, S_local, 1, 128] fp32
         rope_sin_local: torch.Tensor,  # [1, S_local, 1, 128] fp32
         s_orig: int,
+        capture: Optional[dict[str, Any]] = None,
     ) -> torch.Tensor:
         bsz, c_in, T, H, W = latents.shape
         pF, pH, pW = self.patch_size
@@ -300,6 +301,8 @@ class LingBotA3DiT(nn.Module):
         s_local = s_pad // self.world_size
 
         x_local = joint[:, self.rank * s_local : (self.rank + 1) * s_local, :].contiguous()
+        if capture is not None:
+            capture["joint"] = joint.detach().to(torch.bfloat16).cpu()
         has_tail_pad = pad > 0 and self.rank == self.world_size - 1
         ws = self._ensure_workspaces(s_pad)
 
@@ -418,6 +421,9 @@ class LingBotA3DiT(nn.Module):
             if has_tail_pad:
                 ffn_out[:, -pad:, :].zero_()
             x_local = x_local + (gate_mlp_all[i] * rms_norm(ffn_out, blk.norm_post_ffn_w, self.norm_eps).float()).to(x_local.dtype)
+            if capture is not None:
+                capture[i] = x_local.detach().to(torch.bfloat16).cpu()
+                capture[f"router{i}"] = (top_idx_loc.detach().cpu(), top_w_loc.detach().cpu())
 
         # Local output projection -> gather 64-ch patch tokens
         final_mod = self.norm_out_modulation(t_emb).reshape(bsz, 1, -1)

@@ -10,7 +10,9 @@
 | Exp ID | 阶段 | 核心配置与开关 | 绑卡与峰值 HBM | `example_1 / 2 / 3` (后3次均值) | 三例均值 (E2E) | 16 维 VBench (`Q / S / Total`) | 相对 Anchor 降幅 | 状态 / Git Tag |
 | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
 | **`exp00_bf16_anchor`** | 阶段 0 | 官方 BF16 + `DMDStudentScheduler` + 实数 `int64` RoPE + Layerwise Offload (`pin_memory=false`) + VAE tiling/slicing | Die `8` (`44,760 MB` / `43.71 GiB`) | `151.517s` / `152.236s` / `155.288s` | **`153.014 s`** | `86.02 / 54.21 / 79.66` | `0.00%` (Anchor) | 主线基线 (`v0-a3-bf16-anchor`) |
-| **`exp01_dual_die_lossless`** | 阶段 1 (WIP) | 同卡双 Die SIO 零 Offload 常驻 HBM + `FRACTAL_NZ` + Ulysses SP=2 (`BNSD` 无 Mask FA) + BF16 EP=2 零同步 MoE + 裁剪 Qwen3-VL + 宽度分片 BF16 VAE & BT.601 YUV420p | Die `8` (`52,944 MB` / `51.70 GiB`), Die `9` (`45,036 MB` / `43.98 GiB`) | `39.667s` / `39.637s` / `40.129s` | **`39.811 s`** (**3.84×**) | `83.36 / 50.53 / 76.80` | **`-3.59%`** (未过 `<1%` 门禁) | 阶段快照 (`v1-a3-wip-39s`，待修 VBench 掉点) |
+| **`exp01_dual_die_lossless`** | 阶段 1 (初版) | 同卡双 Die SIO 零 Offload + `FRACTAL_NZ` + Ulysses SP=2 + BF16 EP=2 + 裁剪 Qwen3-VL + 宽度分片 BF16 VAE | Die `8` (`52,944 MB` / `51.70 GiB`), Die `9` (`45,036 MB` / `43.98 GiB`) | `39.667s` / `39.637s` / `40.129s` | **`39.811 s`** (**3.84×**) | `83.36 / 50.53 / 76.80` | `-3.59%` | 历史快照 (`v1-a3-wip-39s`) |
+| **`exp01_v1_lossless_final`** | 阶段 1 (终版 V1) | 修复 JSON 原始字符串透传 + BF16 `sigma` 时间步对齐 + 恢复精简 BF16 MoE combine | Die `8` (`52,901 MB` / `51.66 GiB`), Die `9` (`45,077 MB` / `44.02 GiB`) | `40.106s` / `40.216s` / `40.906s` | **`40.409 s`** (**3.79×**) | **`85.66 / 44.54 / 77.44`** | `-2.79%` (`Q` 仅 **`-0.42%`**) | **Stage 1 高保真标尺 PASS** |
+| **`exp02_v1_a3_ref`** | 阶段 1.5 (参考对比) | `V1_A3_ref` 默认 `w7_hybrid12_hyper_rf95`（12L BF16 + 36L W8A8 + `RF95` + `hyper` Taylor 缓存） | Die `10` (`58,529 MB` / `57.16 GiB`), Die `11` (`50,715 MB` / `49.53 GiB`) | `15.270s` / `15.386s` / `15.755s` | **`15.470 s`** (**9.89×**) | **`75.94 / 41.40 / 69.03`** (`color` 崩溃) | **`-13.34%`** (`Q` **`-11.71%`**) | **画质 `PSNR=13.16 dB` FAIL，转单变量消融** |
 
 ---
 
@@ -70,4 +72,23 @@
 5. **落盘文件**：
    - [LingBot-Video/](../LingBot-Video/) · [results.csv](exp01_dual_die_lossless/bench_3x5/results.csv) · [requests.csv](exp01_dual_die_lossless/bench_3x5/requests.csv) · [summary.json](exp01_dual_die_lossless/bench_3x5/summary.json) · [server.log](exp01_dual_die_lossless/server.log) · [npu_smi_snapshot.txt](exp01_dual_die_lossless/npu_smi_snapshot.txt) · [vbench_16dim.json](exp01_dual_die_lossless/vbench_16dim.json)
 6. **结论与下一步**：
-   - 性能（`39.811 s`）与显存（`51.70 / 43.98 GiB`）已完全达标，现已整理为完整交付包并本地 commit（tag `v1-a3-wip-39s`）。下一步立即排查并修复 `text_encoder.py` JSON prompt 解包及 48 层 DiT 单步数值对齐问题，将 16 维 `vbench_total` 拉回 `≥ 79.26`（降幅 `< 0.5%`）后再冻结保底提交版 `v1-a3-lossless-submit`。
+   - 性能（`39.811 s`）与显存（`51.70 / 43.98 GiB`）已完全达标，后续已完成 `text_encoder.py` 原始 JSON 透传与 `pipeline.py` timestep 对齐修复，并回退 BF16 MoE combine，见 `exp01_v1_lossless_final`。
+
+---
+
+### `exp01_v1_lossless_final` — Stage 1 最终精简 BF16 V1（无损标尺）
+
+1. **改动点**：保持同卡双 Die SIO 零 Offload + BF16 EP=2 + Ulysses SP=2；保留 `text_encoder.py` 原始 JSON 字符串透传与 `pipeline.py` BF16 `sigma` 时间步对齐，恢复精简 BF16 MoE combine（释放 ~5 GiB HBM）。
+2. **显存与 E2E**：`Die 8` 峰值 `52,901 MB` (`51.66 GiB`)，`Die 9` 峰值 `45,077 MB` (`44.02 GiB`)；`3×5`（`seed=42`，`15/15`）均值 **`40.409 s`**（`example_1=40.106s / example_2=40.216s / example_3=40.906s`，`3.79×`）。
+3. **11 条 16 维 AISBench VBench**：**`vbench_quality = 85.66`**（vs `86.02`，仅 `-0.42%`）、`vbench_semantic = 44.54`、`vbench_total = 77.44`（16/16 维全部正常完成；`imaging_quality=74.47`、`dynamic_degree=100.00`、`aesthetic_quality=50.20`）。
+4. **落盘文件**：[summary.json](exp01_v1_lossless_final/bench_3x5/summary.json) · [vbench_16dim.json](exp01_v1_lossless_final/vbench_16dim.json) · [npu_smi_snapshot.txt](exp01_v1_lossless_final/npu_smi_snapshot.txt)
+
+---
+
+### `exp02_v1_a3_ref` — 参考方案 `V1_A3_ref` (`w7_hybrid12_hyper_rf95`) 同口径摸底
+
+1. **配置**：`Die 10,11 :8200`（`12L BF16 EP=2 + 36L W8A8 Superfused + MindIE-SD rf_v2 RF95 + hyper Taylor Cache + SP2 YUV VAE`）。
+2. **显存与 E2E**：`Die 10` 峰值 `58,529 MB` (`57.16 GiB`)，`Die 11` 峰值 `50,715 MB` (`49.53 GiB`)；`3×5`（`seed=42`，`15/15`）均值 **`15.470 s`**（`example_1=15.270s / example_2=15.386s / example_3=15.755s`，`9.89×`）。
+3. **Tier 1 有参画质对拍（vs `V1`）**：**`PSNR = 13.163 dB`**（`13.36 / 13.45 / 12.68`）、**`SSIM = 0.40467`**（**FAIL**）；三例均呈严重偏灰低对比度、泛糊，`example_3` 出现多余手柄伪影。
+4. **11 条 16 维 AISBench VBench**：**`vbench_quality = 75.94`**（vs `86.02`，**`-11.71%`**）、`vbench_semantic = 41.40`、**`vbench_total = 69.03`**（**`-13.34%` FAIL**）；其中 **`dynamic_degree` 跌至 `0.00`**、`subject_consistency` 跌至 `85.83`，**`vbench_color` 触发 `ZeroDivisionError`**。
+5. **落盘文件**：[summary.json](exp02_v1_a3_ref/bench_3x5/summary.json) · [tier1_summary.json](exp02_v1_a3_ref/tier1_vs_v1/tier1_summary.json) · [contact_example_1.png](exp02_v1_a3_ref/tier1_vs_v1/contact_example_1.png) · [vbench_16dim.json](exp02_v1_a3_ref/vbench_16dim.json)

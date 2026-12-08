@@ -124,10 +124,10 @@ def test_moe_ep2(rank: int, world_size: int, device: torch.device) -> None:
     dist.all_gather_into_tensor(w_all, top_w_loc.to(torch.bfloat16))
 
     y_partial = moe_local_experts_forward(ffn_all, idx_all, w_all, w13_nz, w2_nz, e0, e1, num_experts=num_exp)
-    y_loc = torch.empty_like(x_loc)
+    y_loc = torch.empty((s_loc, h), dtype=torch.bfloat16, device=device)
     dist.reduce_scatter_tensor(y_loc, y_partial, op=dist.ReduceOp.SUM)
 
-    y_gathered = torch.empty_like(x_full)
+    y_gathered = torch.empty((s_pad, h), dtype=torch.bfloat16, device=device)
     dist.all_gather_into_tensor(y_gathered, y_loc)
 
     if rank == 0:

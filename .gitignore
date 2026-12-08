@@ -23,3 +23,5 @@ overlay/
 *.tmp
 kernel_meta/
 *.pid
+V1_A3_ref/
+V1_A3_ref_tmp/

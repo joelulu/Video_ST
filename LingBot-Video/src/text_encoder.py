@@ -34,14 +34,6 @@ RUNTIME_PROMPT_FIELDS = frozenset(
 def extract_lingbot_caption(raw_prompt: Any) -> str:
     """Normalize structured JSON or mapping prompts identically to LingBotVideoPipeline."""
     if isinstance(raw_prompt, str):
-        stripped = raw_prompt.strip()
-        if stripped.startswith("{") and stripped.endswith("}"):
-            try:
-                parsed = json.loads(stripped)
-                if isinstance(parsed, Mapping):
-                    return extract_lingbot_caption(parsed)
-            except json.JSONDecodeError:
-                pass
         if not raw_prompt:
             raise ValueError("Prompt must not be empty.")
         return raw_prompt

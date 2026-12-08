@@ -1,0 +1,22 @@
+{
+  "model": "lingbot-video-moe-dmd-30b-a3b",
+  "width": 832,
+  "height": 480,
+  "num_frames": 121,
+  "fps": 24,
+  "num_inference_steps": 8,
+  "guidance_scale": 1.0,
+  "flow_shift": 3.0,
+  "cases": [
+    "example_1",
+    "example_2",
+    "example_3"
+  ],
+  "seed": 42,
+  "repeats": 5,
+  "url": "http://127.0.0.1:8199/v1/videos/sync",
+  "die_phy_id": [
+    8,
+    9
+  ]
+}
