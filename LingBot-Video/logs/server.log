@@ -1,47 +1,55 @@
-[W1208 10:53:34.561608794 FunctionLoader.cpp:48] Warning: LD_PRELOAD detected, FunctionLoader prefers RTLD_DEFAULT for symbol resolution. (function operator())
-[W1208 10:53:37.440697724 FunctionLoader.cpp:48] Warning: LD_PRELOAD detected, FunctionLoader prefers RTLD_DEFAULT for symbol resolution. (function operator())
-/usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:13: FutureWarning: triton.language.extra.cann.extension.atan2 is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.atan2 instead.
-  @_deprecated(replacement="triton.language.extra.cann.libdevice.atan2")
+[W1208 16:32:37.329340926 FunctionLoader.cpp:48] Warning: LD_PRELOAD detected, FunctionLoader prefers RTLD_DEFAULT for symbol resolution. (function operator())
+[W1208 16:32:40.409148070 FunctionLoader.cpp:48] Warning: LD_PRELOAD detected, FunctionLoader prefers RTLD_DEFAULT for symbol resolution. (function operator())
 /usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:13: FutureWarning: triton.language.extra.cann.extension.atan2 is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.atan2 instead.
   @_deprecated(replacement="triton.language.extra.cann.libdevice.atan2")
 /usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:35: FutureWarning: triton.language.extra.cann.extension.isfinited is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.isfinited instead.
   @_deprecated(replacement="triton.language.extra.cann.libdevice.isfinited")
+/usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:49: FutureWarning: triton.language.extra.cann.extension.finitef is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.finitef instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.finitef")
+/usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:13: FutureWarning: triton.language.extra.cann.extension.atan2 is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.atan2 instead.
+  @_deprecated(replacement="triton.language.extra.cann.libdevice.atan2")
 /usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:35: FutureWarning: triton.language.extra.cann.extension.isfinited is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.isfinited instead.
   @_deprecated(replacement="triton.language.extra.cann.libdevice.isfinited")
 /usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:49: FutureWarning: triton.language.extra.cann.extension.finitef is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.finitef instead.
   @_deprecated(replacement="triton.language.extra.cann.libdevice.finitef")
-/usr/local/python3.12.13/lib/python3.12/site-packages/triton/language/extra/cann/extension/math_ops.py:49: FutureWarning: triton.language.extra.cann.extension.finitef is deprecated and will be removed in the next release; use triton.language.extra.cann.libdevice.finitef instead.
-  @_deprecated(replacement="triton.language.extra.cann.libdevice.finitef")
-Loading weights:   0%|          | 0/713 [00:00<?, ?it/s]Loading weights: 100%|██████████| 713/713 [00:00<00:00, 7838.03it/s]
-[rank0]:[W1208 10:53:46.748616495 NPUCachingAllocator.cpp:204] Warning: The current CANN and HDK(driver) versions require processing for 32 padding size, with memory allocation. (function operator())
+Loading weights:   0%|          | 0/713 [00:00<?, ?it/s]Loading weights: 100%|██████████| 713/713 [00:00<00:00, 8178.74it/s]
+[rank0]:[W1208 16:32:49.015140914 NPUCachingAllocator.cpp:204] Warning: The current CANN and HDK(driver) versions require processing for 32 padding size, with memory allocation. (function operator())
+[LingBotA3DiT] RainFusion rf_v2 enabled: schedule=[0.45, 0.88, 0.9, 0.92, 0.94, 0.95, 0.95, 0.94], fp16=True, skip_layers=[], bf16_layers=[0, 1]
+[LingBotA3DiT] Hybrid MoE enabled: mode=hybrid_w8a8, bf16_ep2_layers=[0, 1, 2, 3, 44, 45, 46, 47]
+[LingBotA3DiT] FastHotpath=True, DenseFP16=False, AttnCache=dmd_late3b (alpha=0.15, int8=True), StepTopK=[8, 8, 8, 6, 6, 6, 6, 8]
 /usr/local/python3.12.13/lib/python3.12/site-packages/torch/distributed/c10d_logger.py:83: UserWarning: barrier(): using the device under current context. You can specify `device_id` in `init_process_group` to mute this warning.
   return func(*args, **kwargs)
-2026-12-08 10:57:17,239 [rank 2215] INFO lingbot_a3_server: Rank 0/2 initialized on npu:0 in 212.46s
-2026-12-08 10:57:17,239 [rank 2216] INFO lingbot_a3_server: Rank 1/2 initialized on npu:1 in 212.46s
-2026-12-08 10:57:17,239 [rank 2216] INFO lingbot_a3_server: Worker rank 1/2 ready and waiting for requests.
-2026-12-08 11:00:05,907 [rank 2215] INFO lingbot_a3_server: [vid-4c279b376b6f] 832x480 frames=121 total=46.444s (text=0.356s dit=37.564s vae=8.218s enc=0.255s)
-2026-12-08 11:00:47,741 [rank 2215] INFO lingbot_a3_server: [vid-e8949fb142b4] 832x480 frames=121 total=40.028s (text=0.074s dit=36.400s vae=3.117s enc=0.326s)
-2026-12-08 11:01:29,622 [rank 2215] INFO lingbot_a3_server: [vid-e1a8816b8d77] 832x480 frames=121 total=40.083s (text=0.074s dit=36.485s vae=3.114s enc=0.310s)
-2026-12-08 11:02:11,494 [rank 2215] INFO lingbot_a3_server: [vid-7a203a5c5ee1] 832x480 frames=121 total=40.065s (text=0.073s dit=36.565s vae=3.121s enc=0.256s)
-2026-12-08 11:02:53,477 [rank 2215] INFO lingbot_a3_server: [vid-2743c6ce6a8b] 832x480 frames=121 total=40.163s (text=0.077s dit=36.599s vae=3.131s enc=0.256s)
-2026-12-08 11:03:35,483 [rank 2215] INFO lingbot_a3_server: [vid-b1a46db4bd7c] 832x480 frames=121 total=40.203s (text=0.092s dit=36.693s vae=3.117s enc=0.252s)
-2026-12-08 11:04:17,519 [rank 2215] INFO lingbot_a3_server: [vid-10b3357ad912] 832x480 frames=121 total=40.209s (text=0.086s dit=36.706s vae=3.119s enc=0.251s)
-2026-12-08 11:04:59,511 [rank 2215] INFO lingbot_a3_server: [vid-c83568baa30f] 832x480 frames=121 total=40.195s (text=0.087s dit=36.685s vae=3.119s enc=0.252s)
-2026-12-08 11:05:41,502 [rank 2215] INFO lingbot_a3_server: [vid-895d684086b6] 832x480 frames=121 total=40.200s (text=0.086s dit=36.684s vae=3.131s enc=0.253s)
-2026-12-08 11:06:23,546 [rank 2215] INFO lingbot_a3_server: [vid-24d521045094] 832x480 frames=121 total=40.245s (text=0.086s dit=36.728s vae=3.127s enc=0.256s)
-2026-12-08 11:07:06,343 [rank 2215] INFO lingbot_a3_server: [vid-2fbd3c309fcb] 832x480 frames=121 total=41.005s (text=0.113s dit=37.392s vae=3.116s enc=0.316s)
-2026-12-08 11:07:49,383 [rank 2215] INFO lingbot_a3_server: [vid-2890fba81121] 832x480 frames=121 total=40.981s (text=0.104s dit=37.455s vae=3.117s enc=0.260s)
-2026-12-08 11:08:32,095 [rank 2215] INFO lingbot_a3_server: [vid-7badf00556cb] 832x480 frames=121 total=40.890s (text=0.104s dit=37.366s vae=3.117s enc=0.260s)
-2026-12-08 11:09:15,421 [rank 2215] INFO lingbot_a3_server: [vid-4c18507e15eb] 832x480 frames=121 total=40.922s (text=0.104s dit=37.390s vae=3.117s enc=0.265s)
-2026-12-08 11:09:58,791 [rank 2215] INFO lingbot_a3_server: [vid-727bb44c795e] 832x480 frames=121 total=40.895s (text=0.104s dit=37.370s vae=3.117s enc=0.261s)
-2026-12-08 11:11:34,811 [rank 2215] INFO lingbot_a3_server: [vid-53970bd8ceab] 832x480 frames=121 total=38.936s (text=0.053s dit=35.502s vae=3.120s enc=0.211s)
-2026-12-08 11:12:13,677 [rank 2215] INFO lingbot_a3_server: [vid-393246507e63] 832x480 frames=121 total=38.736s (text=0.050s dit=35.277s vae=3.114s enc=0.252s)
-2026-12-08 11:12:52,898 [rank 2215] INFO lingbot_a3_server: [vid-04c3996ac777] 832x480 frames=121 total=38.905s (text=0.048s dit=35.433s vae=3.132s enc=0.241s)
-2026-12-08 11:13:31,983 [rank 2215] INFO lingbot_a3_server: [vid-c407106edc3b] 832x480 frames=121 total=38.840s (text=0.054s dit=35.273s vae=3.117s enc=0.322s)
-2026-12-08 11:14:11,408 [rank 2215] INFO lingbot_a3_server: [vid-13d2e8881cb9] 832x480 frames=121 total=39.060s (text=0.045s dit=35.578s vae=3.126s enc=0.257s)
-2026-12-08 11:14:50,230 [rank 2215] INFO lingbot_a3_server: [vid-1ad4984f6ca2] 832x480 frames=121 total=38.687s (text=0.050s dit=35.261s vae=3.115s enc=0.214s)
-2026-12-08 11:15:29,298 [rank 2215] INFO lingbot_a3_server: [vid-40e35295d6ec] 832x480 frames=121 total=38.993s (text=0.049s dit=35.517s vae=3.118s enc=0.255s)
-2026-12-08 11:16:08,395 [rank 2215] INFO lingbot_a3_server: [vid-50278fe03971] 832x480 frames=121 total=39.000s (text=0.047s dit=35.537s vae=3.116s enc=0.249s)
-2026-12-08 11:16:47,506 [rank 2215] INFO lingbot_a3_server: [vid-66ad41ad5d60] 832x480 frames=121 total=39.014s (text=0.043s dit=35.557s vae=3.117s enc=0.247s)
-2026-12-08 11:17:26,817 [rank 2215] INFO lingbot_a3_server: [vid-7dccd44f7402] 832x480 frames=121 total=39.186s (text=0.043s dit=35.667s vae=3.116s enc=0.306s)
-2026-12-08 11:18:06,078 [rank 2215] INFO lingbot_a3_server: [vid-43fdda62410a] 832x480 frames=121 total=39.078s (text=0.048s dit=35.678s vae=3.114s enc=0.182s)
+2026-12-08 16:33:42,289 [rank 30540] INFO lingbot_a3_server: Rank 0/2 initialized on npu:0 in 54.35s
+2026-12-08 16:33:42,289 [rank 30541] INFO lingbot_a3_server: Rank 1/2 initialized on npu:1 in 53.93s
+2026-12-08 16:33:42,290 [rank 30541] INFO lingbot_a3_server: Worker rank 1/2 ready and waiting for requests.
+[rank0]:[W1208 16:34:20.343641866 TensorFactories.cpp:437] Warning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (function operator())
+[rank1]:[W1208 16:34:20.346168891 TensorFactories.cpp:437] Warning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (function operator())
+2026-12-08 16:34:36,585 [rank 30540] INFO lingbot_a3_server: [vid-49d71d313055] 832x480 frames=121 total=16.779s (text=0.484s dit=13.392s vae=2.630s enc=0.005s)
+2026-12-08 16:34:52,827 [rank 30540] INFO lingbot_a3_server: [vid-ffd9142adbfb] 832x480 frames=121 total=14.457s (text=0.076s dit=11.909s vae=2.452s enc=0.004s)
+2026-12-08 16:35:09,030 [rank 30540] INFO lingbot_a3_server: [vid-2e6885235a9e] 832x480 frames=121 total=14.396s (text=0.074s dit=11.851s vae=2.451s enc=0.004s)
+2026-12-08 16:35:25,208 [rank 30540] INFO lingbot_a3_server: [vid-30fac5f5006e] 832x480 frames=121 total=14.385s (text=0.074s dit=11.845s vae=2.450s enc=0.004s)
+2026-12-08 16:35:41,423 [rank 30540] INFO lingbot_a3_server: [vid-f4890c347f95] 832x480 frames=121 total=14.394s (text=0.074s dit=11.854s vae=2.450s enc=0.005s)
+2026-12-08 16:35:57,734 [rank 30540] INFO lingbot_a3_server: [vid-949697abb238] 832x480 frames=121 total=14.536s (text=0.095s dit=11.973s vae=2.452s enc=0.005s)
+2026-12-08 16:36:14,072 [rank 30540] INFO lingbot_a3_server: [vid-9424a48e24ee] 832x480 frames=121 total=14.518s (text=0.087s dit=11.966s vae=2.450s enc=0.004s)
+2026-12-08 16:36:30,389 [rank 30540] INFO lingbot_a3_server: [vid-ee8f4629a665] 832x480 frames=121 total=14.524s (text=0.087s dit=11.973s vae=2.448s enc=0.004s)
+2026-12-08 16:36:46,685 [rank 30540] INFO lingbot_a3_server: [vid-41e0cd3a1b34] 832x480 frames=121 total=14.520s (text=0.087s dit=11.968s vae=2.448s enc=0.006s)
+2026-12-08 16:37:03,011 [rank 30540] INFO lingbot_a3_server: [vid-01d1d5f06947] 832x480 frames=121 total=14.521s (text=0.087s dit=11.970s vae=2.448s enc=0.004s)
+2026-12-08 16:37:19,933 [rank 30540] INFO lingbot_a3_server: [vid-05d0caf50321] 832x480 frames=121 total=15.043s (text=0.108s dit=12.472s vae=2.448s enc=0.005s)
+2026-12-08 16:37:36,805 [rank 30540] INFO lingbot_a3_server: [vid-995efbf427b4] 832x480 frames=121 total=15.046s (text=0.105s dit=12.475s vae=2.447s enc=0.005s)
+2026-12-08 16:37:53,710 [rank 30540] INFO lingbot_a3_server: [vid-98aecb0ed5c4] 832x480 frames=121 total=15.039s (text=0.106s dit=12.470s vae=2.446s enc=0.005s)
+2026-12-08 16:38:10,598 [rank 30540] INFO lingbot_a3_server: [vid-29214409b3f6] 832x480 frames=121 total=15.042s (text=0.106s dit=12.474s vae=2.447s enc=0.005s)
+2026-12-08 16:38:27,534 [rank 30540] INFO lingbot_a3_server: [vid-31d59d972e6b] 832x480 frames=121 total=15.049s (text=0.105s dit=12.477s vae=2.447s enc=0.005s)
+2026-12-08 16:39:22,855 [rank 30540] INFO lingbot_a3_server: [vid-6ea6e1ede2a2] 832x480 frames=121 total=13.767s (text=0.044s dit=11.253s vae=2.450s enc=0.005s)
+2026-12-08 16:39:36,781 [rank 30540] INFO lingbot_a3_server: [vid-002b879de51c] 832x480 frames=121 total=13.773s (text=0.042s dit=11.267s vae=2.448s enc=0.005s)
+2026-12-08 16:39:50,693 [rank 30540] INFO lingbot_a3_server: [vid-f05e655ae3a8] 832x480 frames=121 total=13.768s (text=0.042s dit=11.260s vae=2.451s enc=0.004s)
+2026-12-08 16:40:04,522 [rank 30540] INFO lingbot_a3_server: [vid-fa0ec8fc0139] 832x480 frames=121 total=13.725s (text=0.042s dit=11.219s vae=2.450s enc=0.005s)
+2026-12-08 16:40:18,430 [rank 30540] INFO lingbot_a3_server: [vid-12333e4adba9] 832x480 frames=121 total=13.800s (text=0.042s dit=11.290s vae=2.447s enc=0.006s)
+2026-12-08 16:40:32,298 [rank 30540] INFO lingbot_a3_server: [vid-f4068e0b505e] 832x480 frames=121 total=13.729s (text=0.043s dit=11.219s vae=2.451s enc=0.004s)
+2026-12-08 16:40:46,248 [rank 30540] INFO lingbot_a3_server: [vid-edf463792c89] 832x480 frames=121 total=13.764s (text=0.042s dit=11.253s vae=2.449s enc=0.005s)
+2026-12-08 16:41:00,184 [rank 30540] INFO lingbot_a3_server: [vid-16960aaaea78] 832x480 frames=121 total=13.818s (text=0.042s dit=11.311s vae=2.448s enc=0.004s)
+2026-12-08 16:41:14,039 [rank 30540] INFO lingbot_a3_server: [vid-c444d7320228] 832x480 frames=121 total=13.747s (text=0.040s dit=11.244s vae=2.447s enc=0.005s)
+2026-12-08 16:41:27,979 [rank 30540] INFO lingbot_a3_server: [vid-0291363f7782] 832x480 frames=121 total=13.837s (text=0.040s dit=11.330s vae=2.449s enc=0.006s)
+2026-12-08 16:41:41,940 [rank 30540] INFO lingbot_a3_server: [vid-a57529c45616] 832x480 frames=121 total=13.783s (text=0.042s dit=11.279s vae=2.446s enc=0.005s)
+W1208 16:42:27.166000 30500 site-packages/torch/distributed/elastic/agent/server/api.py:739] Received 15 death signal, shutting down workers
+W1208 16:42:27.168000 30500 site-packages/torch/distributed/elastic/multiprocessing/api.py:1010] Sending process 30540 closing signal SIGTERM
+W1208 16:42:27.169000 30500 site-packages/torch/distributed/elastic/multiprocessing/api.py:1010] Sending process 30541 closing signal SIGTERM

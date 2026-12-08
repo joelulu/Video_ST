@@ -1,0 +1,57 @@
+{
+  "gate": "PASS",
+  "mean_steady_e2e_s": null,
+  "mean_psnr_db": 15.822,
+  "min_psnr_db": 14.824,
+  "mean_ssim": 0.50603,
+  "min_ssim": 0.45555,
+  "max_luma_mean_diff": 1.373,
+  "min_luma_std_ratio": 0.8997,
+  "min_sharpness_ratio": 0.8488,
+  "min_motion_ratio": 0.8283,
+  "peak_hbm_mb": {},
+  "thresholds": {
+    "min_psnr": 14.0,
+    "min_ssim": 0.45,
+    "max_luma_mean_diff": 10.0,
+    "min_luma_std_ratio": 0.85,
+    "min_sharpness_ratio": 0.78,
+    "min_motion_ratio": 0.75,
+    "max_hbm_mb": 59392
+  },
+  "cases": {
+    "example_1": {
+      "frames": 121,
+      "width": 832,
+      "height": 480,
+      "psnr_db": 16.9679,
+      "ssim": 0.49417,
+      "luma_mean_diff": 0.519,
+      "luma_std_ratio": 0.8997,
+      "sharpness_ratio": 0.8488,
+      "motion_ratio": 0.8283
+    },
+    "example_2": {
+      "frames": 121,
+      "width": 832,
+      "height": 480,
+      "psnr_db": 15.6754,
+      "ssim": 0.56838,
+      "luma_mean_diff": 1.373,
+      "luma_std_ratio": 0.9234,
+      "sharpness_ratio": 0.8779,
+      "motion_ratio": 0.9549
+    },
+    "example_3": {
+      "frames": 121,
+      "width": 832,
+      "height": 480,
+      "psnr_db": 14.8239,
+      "ssim": 0.45555,
+      "luma_mean_diff": 0.222,
+      "luma_std_ratio": 0.9418,
+      "sharpness_ratio": 1.134,
+      "motion_ratio": 1.1224
+    }
+  }
+}

@@ -109,6 +109,9 @@ class LingBotA3Pipeline:
             s_local = rope_cos.shape[1] // self.world_size
             rope_cos_loc = rope_cos[:, self.rank * s_local : (self.rank + 1) * s_local].contiguous()
             rope_sin_loc = rope_sin[:, self.rank * s_local : (self.rank + 1) * s_local].contiguous()
+            if self.dit.fast_norm_rope:
+                rope_cos_loc = rope_cos_loc.to(torch.bfloat16)
+                rope_sin_loc = rope_sin_loc.to(torch.bfloat16)
             del rope_cos, rope_sin
 
             shape = (1, self.dit.in_channels, latent_t, latent_h, latent_w)
@@ -124,38 +127,65 @@ class LingBotA3Pipeline:
                 dist.broadcast(latents, src=0)
 
             self.scheduler.set_timesteps(steps, device=self.device, shift=flow_shift)
+            txt_x = self.dit.project_text(prompt_embeds)
 
             _sync_device(self.device)
             t_dit0 = time.perf_counter()
-            for ts in self.scheduler.timesteps:
+            log_steps = os.environ.get("LINGBOT_LOG_STEPS", "0") == "1"
+            step_ms: list[float] = []
+            for step_idx, ts in enumerate(self.scheduler.timesteps):
+                if log_steps:
+                    _sync_device(self.device)
+                t_s0 = time.perf_counter()
                 sigma_bf16 = (ts.float() / 1000.0).to(torch.bfloat16)
                 ts_batch = (sigma_bf16 * 1000.0).float().unsqueeze(0).to(self.device)
-                noise_pred = self.dit(latents, ts_batch, prompt_embeds, rope_cos_loc, rope_sin_loc, s_orig)
+                noise_pred = self.dit(
+                    latents,
+                    ts_batch,
+                    prompt_embeds,
+                    rope_cos_loc,
+                    rope_sin_loc,
+                    s_orig,
+                    step_idx=step_idx,
+                    total_steps=steps,
+                    txt_x=txt_x,
+                )
                 if self.rank == 0:
                     latents = self.scheduler.step(noise_pred, ts, latents, generator=generator)
                 if self.world_size > 1:
                     dist.broadcast(latents, src=0)
+                if log_steps:
+                    _sync_device(self.device)
+                    step_ms.append(round((time.perf_counter() - t_s0) * 1000.0, 1))
             _sync_device(self.device)
             t_dit = time.perf_counter() - t_dit0
+            if log_steps and self.rank == 0:
+                logger.info("[dit_steps_ms] %s", step_ms)
 
             # Clear DiT temporary buffers before VAE decode.
             self.dit.clear_workspaces()
             del prompt_embeds, rope_cos_loc, rope_sin_loc
             prompt_embeds = rope_cos_loc = rope_sin_loc = None
 
+            streaming_mp4 = os.environ.get("LINGBOT_STREAMING_MP4", "1").lower() in {"1", "true", "yes"}
             t_vae0 = time.perf_counter()
-            yuv = self.vae.decode_to_yuv420p_cpu(latents)
-            _sync_device(self.device)
-            t_vae = time.perf_counter() - t_vae0
-
             mp4_bytes: Optional[bytes] = None
             t_enc = 0.0
-            if self.rank == 0:
-                if yuv is None:
-                    raise RuntimeError("Rank 0 expected decoded YUV420p frames from VAE.")
-                t_enc0 = time.perf_counter()
-                mp4_bytes = encode_yuv420p_to_mp4(yuv[0], yuv[1], yuv[2], fps=fps)
-                t_enc = time.perf_counter() - t_enc0
+            if streaming_mp4:
+                mp4_bytes, t_enc = self.vae.decode_and_encode_mp4(latents, fps=fps)
+                _sync_device(self.device)
+                t_vae = max(0.0, (time.perf_counter() - t_vae0) - t_enc)
+            else:
+                yuv = self.vae.decode_to_yuv420p_cpu(latents)
+                _sync_device(self.device)
+                t_vae = time.perf_counter() - t_vae0
+
+                if self.rank == 0:
+                    if yuv is None:
+                        raise RuntimeError("Rank 0 expected decoded YUV420p frames from VAE.")
+                    t_enc0 = time.perf_counter()
+                    mp4_bytes = encode_yuv420p_to_mp4(yuv[0], yuv[1], yuv[2], fps=fps)
+                    t_enc = time.perf_counter() - t_enc0
 
             timings = {
                 "text_encoder_s": round(t_text, 4),

@@ -1,6 +1,7 @@
 """DMD student scheduler matching the distilled training sampling geometry."""
 from __future__ import annotations
 
+import os
 from typing import Optional
 
 import numpy as np
@@ -25,11 +26,13 @@ class DMDStudentScheduler:
         self,
         num_train_timesteps: int = 1000,
         flow_shift: float = 3.0,
-        high_noise_threshold: float = 0.5,
+        high_noise_threshold: Optional[float] = None,
         ddim_eta: float = 1.0,
     ) -> None:
         self.num_train_timesteps = int(num_train_timesteps)
         self.flow_shift = float(flow_shift)
+        if high_noise_threshold is None:
+            high_noise_threshold = float(os.environ.get("LINGBOT_DMD_HIGH_NOISE_THRESHOLD", "0.5"))
         self.high_noise_threshold = float(high_noise_threshold)
         self.ddim_eta = float(ddim_eta)
         self.sigmas: Optional[torch.Tensor] = None

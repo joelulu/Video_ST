@@ -1,0 +1,24 @@
+{
+  "aisbench_commit": "6af960100be4ba9e41c26f9676284bd3d77c7557",
+  "vbench_quality": 84.08,
+  "vbench_semantic": 45.63,
+  "vbench_total": 76.39,
+  "dimensions": {
+    "aesthetic_quality": 42.87,
+    "appearance_style": 23.99,
+    "background_consistency": 94.81,
+    "color": 25.0,
+    "dynamic_degree": 100.0,
+    "human_action": 100.0,
+    "imaging_quality": 75.66,
+    "motion_smoothness": 99.01,
+    "multiple_objects": 0.0,
+    "object_class": 0.0,
+    "overall_consistency": 11.06,
+    "scene": 0.0,
+    "spatial_relationship": 100.0,
+    "subject_consistency": 92.33,
+    "temporal_flickering": 98.72,
+    "temporal_style": 25.95
+  }
+}

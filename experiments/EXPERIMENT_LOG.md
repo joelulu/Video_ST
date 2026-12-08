@@ -12,7 +12,15 @@
 | **`exp00_bf16_anchor`** | 阶段 0 | 官方 BF16 + `DMDStudentScheduler` + 实数 `int64` RoPE + Layerwise Offload (`pin_memory=false`) + VAE tiling/slicing | Die `8` (`44,760 MB` / `43.71 GiB`) | `151.517s` / `152.236s` / `155.288s` | **`153.014 s`** | `86.02 / 54.21 / 79.66` | `0.00%` (Anchor) | 主线基线 (`v0-a3-bf16-anchor`) |
 | **`exp01_dual_die_lossless`** | **`V1.0`** (初版) | 同卡双 Die SIO 零 Offload + `FRACTAL_NZ` + Ulysses SP=2 + BF16 EP=2 + 裁剪 Qwen3-VL + 宽度分片 BF16 VAE | Die `8` (`52,944 MB` / `51.70 GiB`), Die `9` (`45,036 MB` / `43.98 GiB`) | `39.667s` / `39.637s` / `40.129s` | **`39.811 s`** (**3.84×**) | `83.36 / 50.53 / 76.80` | `-3.59%` | 历史快照 (`v1-a3-wip-39s`) |
 | **`exp01_v1_lossless_final`** | **`V1.1`** (终版) | 修复 JSON 原始字符串透传 + BF16 `sigma` 时间步对齐 + 恢复精简 BF16 MoE combine | Die `8` (`52,901 MB` / `51.66 GiB`), Die `9` (`45,077 MB` / `44.02 GiB`) | `40.106s` / `40.216s` / `40.906s` | **`40.409 s`** (**3.79×**) | **`85.66 / 44.54 / 77.44`** | `-2.79%` (`Q` 仅 **`-0.42%`**) | **Stage 1 高保真标尺 PASS** |
-| **`exp02_v1_a3_ref`** | 阶段 1.5 (参考对比) | `V1_A3_ref` 默认 `w7_hybrid12_hyper_rf95`（12L BF16 + 36L W8A8 + `RF95` + `hyper` Taylor 缓存） | Die `10` (`58,529 MB` / `57.16 GiB`), Die `11` (`50,715 MB` / `49.53 GiB`) | `15.270s` / `15.386s` / `15.755s` | **`15.470 s`** (**9.89×**) | **`75.94 / 41.40 / 69.03`** (`color` 崩溃) | **`-13.34%`** (`Q` **`-11.71%`**) | **画质 `PSNR=13.16 dB` FAIL，转单变量消融** |
+| **`exp02_v1_a3_ref`** | 阶段 1.5 (参考对比) | `V1_A3_ref` 默认 `w7_hybrid12_hyper_rf95`（12L BF16 + 36L W8A8 + `RF95` + `hyper` Taylor 缓存） | Die `10` (`58,529 MB` / `57.16 GiB`), Die `11` (`50,715 MB` / `49.53 GiB`) | `15.270s` / `15.386s` / `15.755s` | **`15.470 s`** (**9.89×**) | **`75.94 / 41.40 / 69.03`** (`color` 崩溃) | **`-13.34%`** (`Q` **`-11.72%`**) | **画质 `PSNR=13.16 dB` FAIL，转单变量消融** |
+| **`exp03_cut1_rf_sweep`** | 第 1 刀 (`RF` 稀疏) | 3 卡并行扫 `RF90 / RF94 / RF95`（`0,1` 层 BF16 + 本地半精度稀疏 Attn） | Die `12` (`52,441 MB`), Die `13` (`44,328 MB`) (`1B_rf94`) | Tier-1 3×2 稳态 | `25.92s / 25.26s / 24.96s` | 升级物理门禁对拍 `1B_rf94` PASS | — | **`1B_rf94` 选入下一刀（`25.255 s`）** |
+| **`exp04_cut2_moe_sweep`** | 第 2 刀 (Hybrid W8A8) | `2A_bf20 / 2B_bf16 / 2C_bf12` 36L W8A8 Superfused MoE（未开 `expandable_segments`） | Die `14` (`59,592 MB`), Die `15` (`51,314 MB`) (`2C_bf12`) | Tier-1 3×2 稳态 | `23.59s (2B) / 23.308s (2C)` | `PSNR=16.152`, `std=0.9446` | — | **物理全 PASS，仅因 HBM 差 `200 MB` 补 `expandable_segments:True`** |
+| **`exp05_cut3_4_sub15_sweep`** | 第 3–4 刀 (`hyper`+VAE) | 叠加 `expandable_segments:True` + FP16 VAE + 4 槽流水编码 + `hyper` 缓存 + `topk6` | Die `14` (`55,632 MB`), Die `15` (`47,488 MB`) (`3C`) | Tier-1 3×2 稳态 | `15.04s / 14.87s / 14.773s` | `PSNR=16.159`, `std=0.6689` | — | **HBM PASS；发现 `hyper` 跨随机重加噪步引灰雾 FAIL** |
+| **`exp06_dmd_crisp_sub15_sweep`** | 第 4b 刀 (根因隔离) | 对比 `4A_rf75_early`、`4B_rf80_mid_topk6` 与 `4C_rf80_nocache`（关闭 Attn Cache） | Die `14` (`52,992 MB`), Die `15` (`45,029 MB`) (`4C`) | Tier-1 3×2 稳态 | `14.74s / 13.23s / 17.848s` | `4C`: `std=0.9205, sharp=0.8427, mot=0.9429` | — | **实锤灰雾源自跨越 `sigma≥0.5` 随机步缓存** |
+| **`exp07_ode_dmd_crisp_sub15`** | 第 5 刀 (DMD ODE 修复) | 引入 `LINGBOT_DMD_HIGH_NOISE_THRESHOLD` 确定性尾步 ODE (`5A / 5B / 5C_ode91_late3`) | Die `14` (`54,836 MB`), Die `15` (`46,993 MB`) (`5C`) | Tier-1 3×2 稳态 | `16.92s / 15.30s / 16.157s` | `5C`: `PSNR=16.076`, `std=0.8875` | — | **`5A` & `5C` Tier-1 双 PASS（零灰雾高清晰）** |
+| **`exp08_v2_sub15_final_sweep`** | 第 6 刀 (<15s 定型) | 并行验证 `6A_densefp16_ode96_late4`、`6B_densefp16_ode91_late3b`、`6C_rf45_ode91_late3b` | `6A`: `55,290/47,434 MB`; `6C`: `55,575/47,409 MB` | Tier-1 3×2 稳态 | `14.318s / 15.920s / 14.674s` | **3/3 Tier-1 FULL PASS** | — | **`6A`（`14.32s`）& `6C`（`14.67s`）双双杀入 `<15s` 送 Tier-2** |
+| **`exp09_v2_tier2_eval/V2_6A`** | Tier-2 终审对照 | `ODE>=0.96` + `dmd_late4` + `alpha=0.0` + `StepTopK=8,8,6,6,6,6,6,8` + `BF16 Dense` | Die `8` (`55,351 MB`), Die `9` (`47,074 MB`) | `14.097s / 14.180s / 14.568s` | **`14.282 s`** (**10.71×**) | `84.08 / 45.63 / 76.39` | `-4.10%` (`Q` **`-2.26%`**) | `aesthetic_quality=42.87` 略低于 `<1%` 质量红线 |
+| **`exp09_v2_tier2_eval/V2_6C`** | **`V2.0` (终版胜出)** | **`ODE>=0.91` + `RF45..94` + `dmd_late3b(a=0.15,INT8)` + `StepTopK=8,8,8,6,6,6,6,8` + 40L W8A8 MoE + FP16 VAE** | Die `12` (`55,590 MB` / `54.29 GiB`), Die `13` (`47,399 MB` / `46.29 GiB`) | `14.395s / 14.525s / 15.048s` | **`14.656 s`** (**10.44×**) | **`85.30 / 42.90 / 76.82`** (`16/16 OK`) | `-3.57%` (**`Q` `-0.84%`**) | **<15s + <=58G + Q降<1% 全门禁 PASS (`v2.0-a3-sub15-submit`)** |
 
 ---
 
@@ -92,3 +100,61 @@
 3. **Tier 1 有参画质对拍（vs `V1.1`）**：**`PSNR = 13.163 dB`**（`13.36 / 13.45 / 12.68`）、**`SSIM = 0.40467`**（**FAIL**）；三例均呈严重偏灰低对比度、泛糊，`example_3` 出现多余手柄伪影。
 4. **11 条 16 维 AISBench VBench**：**`vbench_quality = 75.94`**（vs `86.02`，**`-11.71%`**）、`vbench_semantic = 41.40`、**`vbench_total = 69.03`**（**`-13.34%` FAIL**）；其中 **`dynamic_degree` 跌至 `0.00`**、`subject_consistency` 跌至 `85.83`，**`vbench_color` 触发 `ZeroDivisionError`**。
 5. **落盘文件**：[summary.json](exp02_v1_a3_ref/bench_3x5/summary.json) · [tier1_summary.json](exp02_v1_a3_ref/tier1_vs_v1/tier1_summary.json) · [contact_example_1.png](exp02_v1_a3_ref/tier1_vs_v1/contact_example_1.png) · [vbench_16dim.json](exp02_v1_a3_ref/vbench_16dim.json)
+
+---
+
+### `exp03_cut1_rf_sweep` — 第 1 刀：`rf_v2` 稀疏注意力三卡并行扫参
+
+1. **配置**：锁定 `0,1` 层 BF16 保护 + 其余 46 层启用零拷贝半精度 `sparse_attention_rf_v2`，3 卡并行对比：`1A_rf90`（`Die 8,9`）、`1B_rf94`（`Die 12,13`）、`1C_rf95`（`Die 14,15`）。
+2. **Tier-1 实测**：
+   - `1A_rf90`：`mean_steady_e2e_s = 25.923 s`，`PSNR = 16.186 dB`（`min=14.771`），`SSIM = 0.55819`，HBM `52,421 / 44,341 MB`；
+   - `1B_rf94`：`mean_steady_e2e_s = 25.255 s`，`PSNR = 16.124 dB`（`min=14.690`），`SSIM = 0.55026`，HBM `52,441 / 44,328 MB`；升级位移不变物理门禁后离线重跑对拍 **`EXIT_1B=0 PASS`**；
+   - `1C_rf95`：`mean_steady_e2e_s = 24.960 s`，`PSNR = 15.855 dB`（`min=14.408`），`SSIM = 0.52703`，HBM `52,428 / 44,341 MB`。
+3. **结论**：选定 **`1B_rf94`**（`40.4 s → 25.26 s`，省 `~15.1 s`）进入第 2 刀。
+
+---
+
+### `exp04_cut2_moe_sweep` — 第 2 刀：Hybrid W8A8 Superfused MoE 层数扫参
+
+1. **配置**：`npu_ops.py` 独立实现 `quantize_moe_weight_w8a8_nz` 与 `moe_w8a8_superfused_forward`（单元对拍 `cos=0.999634`），并行测试：`2A_bf20`（OOM 前退出）、`2B_bf16`（16L BF16 + 32L W8A8）、`2C_bf12`（`0-5,42-47` 12L BF16 + 36L W8A8）。
+2. **Tier-1 实测**：
+   - `2B_bf16`：`23.586 s`，`PSNR=15.647 / min=14.543`，`luma_std_ratio=0.9430`，`sharpness=0.8390`，`motion=0.8201`，HBM `59,602 / 51,317 MB`；
+   - `2C_bf12`：**`23.308 s`**，`PSNR=16.152 / min=14.971`，`SSIM=0.54878`，`luma_mean_diff=1.805`，`luma_std_ratio=0.9446`，`sharpness=0.8317`，`motion=0.7938`，HBM `59,592 / 51,314 MB`（未设 `expandable_segments:True` 仅超 `59,392 MB` 上限 `200 MB`）。
+3. **结论**：物理画质全绿，`2C_bf12` + `expandable_segments:True` 进入第 3–4 刀。
+
+---
+
+### `exp05_cut3_4_sub15_sweep` ~ `exp06_dmd_crisp_sub15_sweep` — 定位 DMD 缓存发灰根因
+
+1. **`exp05`（叠加 FP16 VAE + 4 槽锁页异步 MP4 编码 + `expandable_segments:True` + `hyper` Attn 缓存 + Step Top-6）**：
+   - `3C_bf8_hyper_topk6`（8L BF16 `0-3,44-47` + 40L W8A8）：一举压至 **`14.773 s`**（`vae=2.45s, enc=0.005s`），且 `expandable_segments:True` 将峰值 HBM 拉回 **`55,632 / 47,488 MB`**（`PASS`）；
+   - **暴露问题**：`3A / 3B / 3C` 的 `min_luma_std_ratio` 均跌至 **`0.6607–0.6689`**（`< 0.85` FAIL），画面出现严重灰雾（haze）。
+2. **`exp06`（单变量根因隔离）**：
+   - 保留 W8A8 + `RF80` + FP16 VAE，测试 `4A_rf75_early`（`14.735 s`，`std=0.6440`）、`4B_rf80_mid_topk6`（`13.228 s`，`std=0.6418`）与 **`4C_rf80_nocache`**（完全关闭 Attention Cache，`17.848 s`）：
+   - `4C_rf80_nocache` 对比度与清晰度立即完全恢复（**`min_luma_std_ratio=0.9205`、`sharpness=0.8427`、`motion=0.9429`**），确证灰雾完全来自**跨越 `DMDStudentScheduler` (`sigma ≥ 0.5`) 祖先重加噪随机步的 Attention 缓存复用**。
+
+---
+
+### `exp07_ode_dmd_crisp_sub15` ~ `exp08_v2_sub15_final_sweep` — 确定性尾步 DMD ODE 修复并定型 `< 15 s`
+
+1. **算法修复（`scheduler.py` + `dit_model.py`）**：暴露 `LINGBOT_DMD_HIGH_NOISE_THRESHOLD`，让高噪初阶保持随机激发而中后程走确定性 Euler ODE 连续轨迹，并实现 1-Tensor INT8 Attention TaylorSeer 尾步缓存（`dmd_late2` / `dmd_late3` / `dmd_late3b` / `dmd_late4`）与分步 `LINGBOT_STEP_TOPK`。
+2. **`exp07` 验证**：`5A_rf0_ode76_late2`（`16.919 s`, `min_psnr=14.830`, `std=0.9003`）与 `5C_rf0_ode91_late3`（`16.157 s`, `min_psnr=14.896`, `std=0.8875`, HBM `54,836 / 46,993 MB`）双双 Tier-1 全项 `PASS`、画面零灰雾；`5B`（`rf60 + ode76`, `15.296 s`）因 `min_psnr=13.349` 淘汰。
+3. **`exp08` 终局快筛（`EXIT_CODES 6A=0 6B=0 6C=0`，3/3 Tier-1 PASS）**：
+   - `6A_densefp16_ode96_late4`：**`14.318 s`**，HBM `55,290 / 47,434 MB`，`PSNR=16.359 / min=14.882`，`SSIM=0.54178`，`std=0.8891`，`sharp=0.8428`，`mot=0.7510`；
+   - `6B_densefp16_ode91_late3b`：`15.920 s`，HBM `55,368 / 47,501 MB`，`PSNR=16.436 / min=14.968`，`std=0.9025`；
+   - `6C_rf45_ode91_late3b`：**`14.674 s`**，HBM `55,575 / 47,409 MB`，`PSNR=15.822 / min=14.824`，`SSIM=0.50603`，`std=0.8997`，`sharp=0.8488`，`mot=0.8283`。
+   - 此外单元对拍确认 `DenseFP16=0`（纯 BF16 Dense）单层均值 `66.21 ms` 优于 `FP16` Cast 路径 `66.77 ms`，`6A` 与 `6C` 统一以 `LINGBOT_DENSE_FP16=0` 进入 Tier-2。
+
+---
+
+### `exp09_v2_tier2_eval` — Tier-2 双候选并行终选与 **`V2.0` (`V2_6C`)** 封版
+
+1. **实验口径**：严格在 `LINGBOT_LOG_STEPS=0` 零同步官方口径下，双卡并行跑官方 `3×5`（`seed=42`, `15/15 OK`）与 11 条 16 维 AISBench VBench（`Die 14 / 15` 并行评分）：
+   - **`V2_6A`**（`Die 8,9 :8199`）：`3×5` 均值 **`14.282 s`**（`14.097 / 14.180 / 14.568`），峰值 HBM `55,351 / 47,074 MB`；16 维 VBench `vbench_quality = 84.08`（vs Anchor `86.02` 降 `-2.26%`，`aesthetic_quality` 降至 `42.87` 未过 `< 1.0%` 门禁）、`vbench_semantic = 45.63`、`vbench_total = 76.39`；离线 `_5.mp4` Tier-1 `PASS`（`mean_psnr=16.076`, `min_luma_std_ratio=0.8814`）。
+   - **`V2_6C` → `V2.0` WINNER**（`Die 12,13 :8200`）：
+     - **`3×5` HTTP E2E 总均值**：**`14.656 s`**（`example_1=14.395 s / example_2=14.525 s / example_3=15.048 s`，**`10.44×` vs Baseline、`2.76×` vs V1.1**，稳破 `< 15.0 s`）；
+     - **峰值 HBM**：`Die 12 = 55,590 MB (54.29 GiB)`，`Die 13 = 47,399 MB (46.29 GiB)`（稳低于 `58 GiB`）；
+     - **16 维 AISBench VBench**：**`vbench_quality = 85.30`**（vs Anchor `86.02` 仅 **`-0.84%`**，稳过 `< 1.0%` 红线；`aesthetic_quality=53.12`, `imaging_quality=74.69`, `dynamic_degree=100.00`, `motion_smoothness=99.03`, `temporal_flickering=98.50`, `overall_consistency=13.84`）、`vbench_semantic = 42.90`、**`vbench_total = 76.82`**（16/16 维全正常出分）；
+     - **离线 `_5.mp4` Tier-1**：`PASS`（`mean_psnr=15.822 / min=14.824`, `mean_ssim=0.50603 / min=0.45555`, `max_luma_mean_diff=1.373`, `min_luma_std_ratio=0.8997`, `min_sharpness_ratio=0.8488`, `min_motion_ratio=0.8283`）；
+     - **零额外参数 `start.sh` 冒烟验证**：将 `V2_6C` 默认参数写入 [LingBot-Video/start.sh](../LingBot-Video/start.sh) 后直接空参数启动，稳态 `example_1 = 14.427 s`，Die 8/9 HBM `54,819 / 46,573 MB`，MP4 校验全过。
+2. **落盘文件**：[V2_6C summary.json](exp09_v2_tier2_eval/V2_6C/bench_3x5/summary.json) · [V2_6C requests.csv](exp09_v2_tier2_eval/V2_6C/bench_3x5/requests.csv) · [V2_6C vbench_16dim.json](exp09_v2_tier2_eval/V2_6C/vbench_mini/vbench_16dim.json) · [V2_6C tier1_summary.json](exp09_v2_tier2_eval/V2_6C/tier1_vs_v1/tier1_summary.json) · [V2_6A summary.json](exp09_v2_tier2_eval/V2_6A/bench_3x5/summary.json) · [V2_6A vbench_16dim.json](exp09_v2_tier2_eval/V2_6A/vbench_mini/vbench_16dim.json) · [npu_smi_snapshot.txt](exp09_v2_tier2_eval/npu_smi_snapshot.txt)
