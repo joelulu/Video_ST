@@ -1,6 +1,6 @@
-# LingBot-Video Ascend A3 优化推理交付包
+# LingBot-Video Ascend A3 优化推理交付包（V1.1 无损双 Die SIO 版）
 
-本目录为 `robbyant/lingbot-video-moe-dmd-30b-a3b` 在 **Atlas 900 A3（Ascend 910C，单卡双 Die SIO 互联）** 上的独立自包含推理服务实现。
+本目录为 `robbyant/lingbot-video-moe-dmd-30b-a3b` 在 **Atlas 900 A3（Ascend 910C，单卡双 Die SIO 互联）** 上的独立自包含推理服务实现（**V1.1**：官方 `3×5` HTTP E2E **`40.409 s`**，相对官方 BF16 基线 `153.014 s` 提速 **`3.79×`**，双 Die 峰值 HBM **`51.66 / 44.02 GiB`**，16 维 VBench 质量总分 **`85.66`** 仅 `-0.42%`）。
 
 ## 1. 运行环境
 
