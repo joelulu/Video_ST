@@ -1,0 +1,62 @@
+{
+  "s_orig": 49213,
+  "s_pad": 49214,
+  "step_wall_ms": 4486.15,
+  "step_event_sum_ms": 4479.72,
+  "extrapolated_8step_wall_s": 35.889,
+  "subops_1step_ms": {
+    "attn_in_qkv_rope": 190.08,
+    "attn_a2a_in": 165.89,
+    "attn_fa": 3214.22,
+    "attn_a2a_out_proj": 97.2,
+    "moe_shared": 66.79,
+    "moe_router": 51.12,
+    "moe_allgather": 41.72,
+    "moe_local_gmm": 485.77,
+    "moe_reducescatter_post": 166.94
+  },
+  "subops_8step_s": {
+    "attn_in_qkv_rope": 1.521,
+    "attn_a2a_in": 1.327,
+    "attn_fa": 25.714,
+    "attn_a2a_out_proj": 0.778,
+    "moe_shared": 0.534,
+    "moe_router": 0.409,
+    "moe_allgather": 0.334,
+    "moe_local_gmm": 3.886,
+    "moe_reducescatter_post": 1.335
+  },
+  "subops_pct": {
+    "attn_in_qkv_rope": 4.24,
+    "attn_a2a_in": 3.7,
+    "attn_fa": 71.75,
+    "attn_a2a_out_proj": 2.17,
+    "moe_shared": 1.49,
+    "moe_router": 1.14,
+    "moe_allgather": 0.93,
+    "moe_local_gmm": 10.84,
+    "moe_reducescatter_post": 3.73
+  },
+  "fa_layout_1layer_ms": {
+    "BSND_direct": 66.643,
+    "BNSD_direct": 60.542,
+    "BSND_to_BNSD_with_transpose": 61.196
+  },
+  "cann_ops_available": {
+    "npu_add_rms_norm": true,
+    "npu_rms_norm": true,
+    "npu_fusion_attention": true,
+    "npu_fused_infer_attention_score": true,
+    "npu_grouped_matmul": true,
+    "npu_grouped_matmul_swiglu": false,
+    "npu_grouped_matmul_swiglu_quant": true,
+    "npu_moe_distribute_dispatch": true,
+    "npu_moe_distribute_combine": true,
+    "npu_moe_distribute_dispatch_v2": true,
+    "npu_moe_distribute_combine_v2": true,
+    "npu_moe_gating_top_k": true,
+    "npu_moe_gating_top_k_softmax": true,
+    "npu_moe_init_routing_v2": true,
+    "npu_moe_token_unpermute": true
+  }
+}

@@ -17,9 +17,13 @@ from diffusers.models.embeddings import TimestepEmbedding, Timesteps
 from safetensors import safe_open
 
 from .npu_ops import (
+    add_rms_norm,
     apply_rope_interleave,
     cast_weight_nz,
+    fused_attention_bnsd,
     fused_attention_bsnd,
+    fused_infer_attention_bnsd,
+    fused_infer_attention_bsnd,
     moe_gating_top_k,
     moe_local_experts_forward,
     moe_w8a8_superfused_forward,
@@ -70,6 +74,7 @@ class BlockWeights:
     experts_w13_scale: torch.Tensor | None = None  # [E, 2I] f32 when w8a8
     experts_w2_scale: torch.Tensor | None = None  # [E, H] bf16 when w8a8
     is_w8a8: bool = False
+    is_replicated_bf16: bool = False
 
 
 class _ShardReader:
@@ -182,6 +187,19 @@ class LingBotA3DiT(nn.Module):
 
         self.fast_norm_rope: bool = os.environ.get("LINGBOT_FAST_NORM_ROPE", "1").lower() in {"1", "true", "yes"}
         self.dense_fp16: bool = os.environ.get("LINGBOT_DENSE_FP16", "0").lower() in {"1", "true", "yes"}
+        self.fa_backend: str = os.environ.get("LINGBOT_FA_BACKEND", "fa_bsnd").strip().lower()
+        if self.fa_backend not in {"fa_bsnd", "fa_bnsd", "fia_bnsd", "fia_bsnd"}:
+            raise ValueError(f"Unsupported LINGBOT_FA_BACKEND={self.fa_backend!r}")
+        self.attn_zero_copy: bool = os.environ.get("LINGBOT_ATTN_ZERO_COPY", "0").lower() in {"1", "true", "yes"}
+        self.moe_async_overlap: bool = os.environ.get("LINGBOT_MOE_ASYNC_OVERLAP", "0").lower() in {"1", "true", "yes"}
+        self.moe_split_overlap: bool = os.environ.get("LINGBOT_MOE_SPLIT_OVERLAP", "0").lower() in {"1", "true", "yes"}
+        self.sp_mode: str = os.environ.get("LINGBOT_SP_MODE", "ulysses").strip().lower()
+        if self.sp_mode not in {"ulysses", "kv_gather_bsnd", "kv_gather_bnsd"}:
+            raise ValueError(f"Unsupported LINGBOT_SP_MODE={self.sp_mode!r}")
+        self.fused_add_norm: bool = os.environ.get("LINGBOT_FUSED_ADD_NORM", "0").lower() in {"1", "true", "yes"}
+        self.replicated_bf16_layers: set[int] = _parse_int_set(
+            os.environ.get("LINGBOT_REPLICATED_BF16_LAYERS", "")
+        )
         self.attn_cache_preset: str = os.environ.get("LINGBOT_ATTN_CACHE", "none").strip().lower()
         if self.attn_cache_preset not in {
             "none",
@@ -240,10 +258,23 @@ class LingBotA3DiT(nn.Module):
             raise ValueError(f"LINGBOT_STEP_TOPK values must be in [1, {self.top_k}], got {self.step_topk_schedule}")
 
         if rank == 0 and (
-            self.attn_cache_preset != "none" or self.step_topk_schedule or self.fast_norm_rope or self.dense_fp16
+            self.attn_cache_preset != "none"
+            or self.step_topk_schedule
+            or self.fast_norm_rope
+            or self.dense_fp16
+            or self.fa_backend != "fa_bsnd"
+            or self.attn_zero_copy
+            or self.moe_async_overlap
+            or self.moe_split_overlap
+            or self.sp_mode != "ulysses"
+            or self.fused_add_norm
+            or self.replicated_bf16_layers
         ):
             print(
                 f"[LingBotA3DiT] FastHotpath={self.fast_norm_rope}, DenseFP16={self.dense_fp16}, "
+                f"SPMode={self.sp_mode}, FABackend={self.fa_backend}, ZeroCopyAttn={self.attn_zero_copy}, "
+                f"MoEAsyncOverlap={self.moe_async_overlap}, MoESplitOverlap={self.moe_split_overlap}, "
+                f"FusedAddNorm={self.fused_add_norm}, RepBF16Layers={len(self.replicated_bf16_layers)}, "
                 f"AttnCache={self.attn_cache_preset} (alpha={self.taylor_alpha}, int8={self.attn_cache_int8}), "
                 f"StepTopK={self.step_topk_schedule}",
                 flush=True,
@@ -328,6 +359,7 @@ class LingBotA3DiT(nn.Module):
             shared_down_w = cast_weight_nz(reader.get(f"{p}.ffn.shared_experts.down_proj.weight").to(device=dev, dtype=torch.bfloat16))
 
             is_w8a8 = (self.moe_mode == "hybrid_w8a8") and (i not in self.hybrid_bf16_layers)
+            is_rep_bf16 = (not is_w8a8) and (self.world_size > 1) and (i in self.replicated_bf16_layers)
             if is_w8a8:
                 w1_all = reader.get(f"{p}.ffn.experts.w1")  # [E, I, H]
                 w3_all = reader.get(f"{p}.ffn.experts.w3")  # [E, I, H]
@@ -346,13 +378,14 @@ class LingBotA3DiT(nn.Module):
                 experts_w2, _, experts_w2_scale = quantize_moe_weight_w8a8_nz(w2_dev)
                 del w2_dev
             else:
-                w1_loc = reader.get_slice(f"{p}.ffn.experts.w1", e0, e1)  # [E_loc, I, H]
-                w3_loc = reader.get_slice(f"{p}.ffn.experts.w3", e0, e1)  # [E_loc, I, H]
+                e_lo, e_hi = (0, self.num_experts) if is_rep_bf16 else (e0, e1)
+                w1_loc = reader.get_slice(f"{p}.ffn.experts.w1", e_lo, e_hi)  # [E_loc, I, H]
+                w3_loc = reader.get_slice(f"{p}.ffn.experts.w3", e_lo, e_hi)  # [E_loc, I, H]
                 w13_t = torch.cat((w1_loc, w3_loc), dim=1).transpose(-2, -1).contiguous()  # [E_loc, H, 2I]
                 experts_w13 = cast_weight_nz(w13_t.to(device=dev, dtype=torch.bfloat16))
                 experts_w13_scale = None
 
-                w2_loc = reader.get_slice(f"{p}.ffn.experts.w2", e0, e1)  # [E_loc, H, I]
+                w2_loc = reader.get_slice(f"{p}.ffn.experts.w2", e_lo, e_hi)  # [E_loc, H, I]
                 experts_w2 = cast_weight_nz(w2_loc.transpose(-2, -1).contiguous().to(device=dev, dtype=torch.bfloat16))
                 experts_w2_scale = None
 
@@ -379,6 +412,7 @@ class LingBotA3DiT(nn.Module):
                     experts_w13_scale=experts_w13_scale,
                     experts_w2_scale=experts_w2_scale,
                     is_w8a8=is_w8a8,
+                    is_replicated_bf16=is_rep_bf16,
                 )
             )
             if i % 6 == 5:
@@ -398,10 +432,18 @@ class LingBotA3DiT(nn.Module):
         ws = self.world_size
         bufs: dict[str, torch.Tensor] = {}
         if ws > 1:
-            bufs["send_qkv"] = torch.empty((ws, 3, s_loc, self.local_heads, self.head_dim), dtype=torch.bfloat16, device=dev)
-            bufs["recv_qkv"] = torch.empty((ws, 3, s_loc, self.local_heads, self.head_dim), dtype=torch.bfloat16, device=dev)
-            bufs["recv_out"] = torch.empty((ws, s_loc, self.local_heads, self.head_dim), dtype=torch.bfloat16, device=dev)
-            if any(not b.is_w8a8 for b in self.blocks):
+            if self.sp_mode in {"kv_gather_bsnd", "kv_gather_bnsd"} and not self.rf_schedule:
+                bufs["k_all_bsnd"] = torch.empty((s_pad, self.num_heads, self.head_dim), dtype=torch.bfloat16, device=dev)
+                bufs["v_all_bsnd"] = torch.empty((s_pad, self.num_heads, self.head_dim), dtype=torch.bfloat16, device=dev)
+            elif self.fa_backend in {"fa_bnsd", "fia_bnsd"} and not self.rf_schedule:
+                bufs["send_qkv_bnsd"] = torch.empty((ws, 3, self.local_heads, s_loc, self.head_dim), dtype=torch.bfloat16, device=dev)
+                bufs["recv_qkv_bnsd"] = torch.empty((ws, 3, self.local_heads, s_loc, self.head_dim), dtype=torch.bfloat16, device=dev)
+                bufs["recv_out"] = torch.empty((ws, s_loc, self.local_heads, self.head_dim), dtype=torch.bfloat16, device=dev)
+            else:
+                bufs["send_qkv"] = torch.empty((ws, 3, s_loc, self.local_heads, self.head_dim), dtype=torch.bfloat16, device=dev)
+                bufs["recv_qkv"] = torch.empty((ws, 3, s_loc, self.local_heads, self.head_dim), dtype=torch.bfloat16, device=dev)
+                bufs["recv_out"] = torch.empty((ws, s_loc, self.local_heads, self.head_dim), dtype=torch.bfloat16, device=dev)
+            if any((not b.is_w8a8) and (not b.is_replicated_bf16) for b in self.blocks):
                 bufs["ffn_in_all"] = torch.empty((s_pad, h), dtype=torch.bfloat16, device=dev)
                 for k_val in sorted({self.top_k} | set(self.step_topk_schedule)):
                     bufs[f"top_idx_all_{k_val}"] = torch.empty((s_pad, k_val), dtype=torch.int32, device=dev)
@@ -505,50 +547,114 @@ class LingBotA3DiT(nn.Module):
                 attn_in = rms_norm(x_local, blk.norm1_w, self.norm_eps) * scale_msa_all[i] + shift_msa_all[i]
                 qkv = F.linear(attn_in, blk.to_qkv_w).view(bsz, s_local, 3, self.num_heads, self.head_dim)
                 q, k, v = qkv.unbind(dim=2)
-                q = apply_rope_interleave(rms_norm(q, blk.norm_q_w, self.norm_eps), rope_cos_local, rope_sin_local)
-                k = apply_rope_interleave(rms_norm(k, blk.norm_k_w, self.norm_eps), rope_cos_local, rope_sin_local)
-
                 use_rf = step_rf_sparsity > 0.0 and i not in self.rf_skip_layers
-                if self.world_size > 1:
-                    send_qkv = ws["send_qkv"]
-                    send_qkv.copy_(
-                        torch.stack((q, k, v), dim=0)
-                        .view(3, s_local, self.world_size, self.local_heads, self.head_dim)
-                        .permute(2, 0, 1, 3, 4)
-                    )
-                    recv_qkv = ws["recv_qkv"]
-                    dist.all_to_all_single(recv_qkv, send_qkv, group=self.group)
-                    q_g, k_g, v_g = (
-                        recv_qkv.permute(1, 0, 2, 3, 4)
-                        .contiguous()
-                        .reshape(3, bsz, s_pad, self.local_heads, self.head_dim)
-                        .unbind(0)
-                    )
-                    if use_rf:
-                        attn_g = sparse_attention_rf_v2(
-                            q_g,
-                            k_g,
-                            v_g,
-                            self.attn_scale,
-                            step_rf_sparsity,
-                            video_latent_shape,
-                            valid_seq_len=s_orig,
-                            use_fp16=(self.rf_fp16 and i not in self.rf_bf16_layers),
-                        )
+                use_kv_gather = (not use_rf) and self.world_size > 1 and ("k_all_bsnd" in ws)
+                if use_kv_gather:
+                    v_all_bsnd = ws["v_all_bsnd"]
+                    k_all_bsnd = ws["k_all_bsnd"]
+                    h_v = dist.all_gather_into_tensor(v_all_bsnd, v.squeeze(0).contiguous(), group=self.group, async_op=True)
+                    q = apply_rope_interleave(rms_norm(q, blk.norm_q_w, self.norm_eps), rope_cos_local, rope_sin_local)
+                    k = apply_rope_interleave(rms_norm(k, blk.norm_k_w, self.norm_eps), rope_cos_local, rope_sin_local)
+                    h_k = dist.all_gather_into_tensor(k_all_bsnd, k.squeeze(0).contiguous(), group=self.group, async_op=True)
+                    h_v.wait()
+                    if self.sp_mode == "kv_gather_bnsd":
+                        q_b = q.transpose(1, 2).contiguous()
+                        v_b = v_all_bsnd[:s_orig].unsqueeze(0).transpose(1, 2).contiguous()
+                        h_k.wait()
+                        k_b = k_all_bsnd[:s_orig].unsqueeze(0).transpose(1, 2).contiguous()
+                        attn_g = torch_npu.npu_fused_infer_attention_score(
+                            q_b,
+                            k_b,
+                            v_b,
+                            num_heads=self.num_heads,
+                            input_layout="BNSD",
+                            scale=self.attn_scale,
+                            inner_precise=0,
+                        )[0].transpose(1, 2)
                     else:
-                        attn_g = fused_attention_bsnd(
-                            q_g,
-                            k_g,
-                            v_g,
-                            self.attn_scale,
-                            valid_seq_len=s_orig,
-                            use_fp16=(self.dense_fp16 and i not in self.rf_bf16_layers),
+                        h_k.wait()
+                        k_kv = k_all_bsnd[:s_orig].unsqueeze(0)
+                        v_kv = v_all_bsnd[:s_orig].unsqueeze(0)
+                        attn_g = torch_npu.npu_fused_infer_attention_score(
+                            q,
+                            k_kv.contiguous(),
+                            v_kv.contiguous(),
+                            num_heads=self.num_heads,
+                            input_layout="BSND",
+                            scale=self.attn_scale,
+                            inner_precise=0,
+                        )[0]
+                    attn_ctx = attn_g.reshape(bsz, s_local, self.hidden_size)
+                elif self.world_size > 1:
+                    q = apply_rope_interleave(rms_norm(q, blk.norm_q_w, self.norm_eps), rope_cos_local, rope_sin_local)
+                    k = apply_rope_interleave(rms_norm(k, blk.norm_k_w, self.norm_eps), rope_cos_local, rope_sin_local)
+                    if (not use_rf) and self.fa_backend in {"fa_bnsd", "fia_bnsd"} and "send_qkv_bnsd" in ws:
+                        send_b = ws["send_qkv_bnsd"]
+                        send_b[:, 0].copy_(q.view(s_local, self.world_size, self.local_heads, self.head_dim).permute(1, 2, 0, 3))
+                        send_b[:, 1].copy_(k.view(s_local, self.world_size, self.local_heads, self.head_dim).permute(1, 2, 0, 3))
+                        send_b[:, 2].copy_(v.view(s_local, self.world_size, self.local_heads, self.head_dim).permute(1, 2, 0, 3))
+                        recv_b = ws["recv_qkv_bnsd"]
+                        dist.all_to_all_single(recv_b, send_b, group=self.group)
+                        q_g, k_g, v_g = (
+                            recv_b.permute(1, 2, 0, 3, 4)
+                            .contiguous()
+                            .reshape(3, bsz, self.local_heads, s_pad, self.head_dim)
+                            .unbind(0)
                         )
-                    send_out = attn_g.view(self.world_size, s_local, self.local_heads, self.head_dim).contiguous()
+                        if self.fa_backend == "fia_bnsd":
+                            attn_g = fused_infer_attention_bnsd(q_g, k_g, v_g, self.attn_scale, valid_seq_len=s_orig)
+                        else:
+                            attn_g = fused_attention_bnsd(q_g, k_g, v_g, self.attn_scale, valid_seq_len=s_orig)
+                        send_out = attn_g.view(self.local_heads, self.world_size, s_local, self.head_dim).permute(1, 2, 0, 3).contiguous()
+                    else:
+                        send_qkv = ws["send_qkv"]
+                        if self.attn_zero_copy:
+                            send_qkv[:, 0].copy_(q.view(s_local, self.world_size, self.local_heads, self.head_dim).permute(1, 0, 2, 3))
+                            send_qkv[:, 1].copy_(k.view(s_local, self.world_size, self.local_heads, self.head_dim).permute(1, 0, 2, 3))
+                            send_qkv[:, 2].copy_(v.view(s_local, self.world_size, self.local_heads, self.head_dim).permute(1, 0, 2, 3))
+                        else:
+                            send_qkv.copy_(
+                                torch.stack((q, k, v), dim=0)
+                                .view(3, s_local, self.world_size, self.local_heads, self.head_dim)
+                                .permute(2, 0, 1, 3, 4)
+                            )
+                        recv_qkv = ws["recv_qkv"]
+                        dist.all_to_all_single(recv_qkv, send_qkv, group=self.group)
+                        q_g, k_g, v_g = (
+                            recv_qkv.permute(1, 0, 2, 3, 4)
+                            .contiguous()
+                            .reshape(3, bsz, s_pad, self.local_heads, self.head_dim)
+                            .unbind(0)
+                        )
+                        if use_rf:
+                            attn_g = sparse_attention_rf_v2(
+                                q_g,
+                                k_g,
+                                v_g,
+                                self.attn_scale,
+                                step_rf_sparsity,
+                                video_latent_shape,
+                                valid_seq_len=s_orig,
+                                use_fp16=(self.rf_fp16 and i not in self.rf_bf16_layers),
+                            )
+                        elif self.fa_backend == "fia_bsnd":
+                            attn_g = fused_infer_attention_bsnd(q_g, k_g, v_g, self.attn_scale, valid_seq_len=s_orig)
+                        else:
+                            attn_g = fused_attention_bsnd(
+                                q_g,
+                                k_g,
+                                v_g,
+                                self.attn_scale,
+                                valid_seq_len=s_orig,
+                                use_fp16=(self.dense_fp16 and i not in self.rf_bf16_layers),
+                            )
+                        send_out = attn_g.view(self.world_size, s_local, self.local_heads, self.head_dim).contiguous()
                     recv_out = ws["recv_out"]
                     dist.all_to_all_single(recv_out, send_out, group=self.group)
                     attn_ctx = recv_out.permute(1, 0, 2, 3).reshape(bsz, s_local, self.hidden_size)
                 else:
+                    q = apply_rope_interleave(rms_norm(q, blk.norm_q_w, self.norm_eps), rope_cos_local, rope_sin_local)
+                    k = apply_rope_interleave(rms_norm(k, blk.norm_k_w, self.norm_eps), rope_cos_local, rope_sin_local)
                     if use_rf:
                         attn_g = sparse_attention_rf_v2(
                             q,
@@ -589,19 +695,29 @@ class LingBotA3DiT(nn.Module):
                 else:
                     self._attn_cache.pop(i, None)
 
-            x_local = x_local + gate_msa_all[i] * rms_norm(attn_out, blk.norm_post_attn_w, self.norm_eps)
-
-            # --- MoE + Shared Expert block (EP=world_size) ---
-            ffn_in = rms_norm(x_local, blk.norm2_w, self.norm_eps) * scale_mlp_all[i] + shift_mlp_all[i]
+            attn_delta = gate_msa_all[i] * rms_norm(attn_out, blk.norm_post_attn_w, self.norm_eps)
+            if self.fused_add_norm:
+                norm2_x, x_local = add_rms_norm(x_local, attn_delta, blk.norm2_w, self.norm_eps)
+                ffn_in = norm2_x * scale_mlp_all[i] + shift_mlp_all[i]
+            else:
+                x_local = x_local + attn_delta
+                ffn_in = rms_norm(x_local, blk.norm2_w, self.norm_eps) * scale_mlp_all[i] + shift_mlp_all[i]
             ffn_in_2d = ffn_in.squeeze(0)  # [s_local, H]
 
-            shared_h = F.linear(ffn_in_2d, blk.shared_gate_up_w)
-            if torch_npu is not None and self.device.type == "npu" and hasattr(torch_npu, "npu_swiglu"):
-                shared_act = torch_npu.npu_swiglu(shared_h, dim=-1)
-            else:
-                g_part, u_part = shared_h.chunk(2, dim=-1)
-                shared_act = (F.silu(g_part.float()) * u_part.float()).to(torch.bfloat16)
-            shared_out = F.linear(shared_act, blk.shared_down_w)
+            use_ep_comm = (not blk.is_w8a8) and (not blk.is_replicated_bf16) and (self.world_size > 1)
+            h_ffn = None
+            if use_ep_comm and (self.moe_async_overlap or self.moe_split_overlap):
+                h_ffn = dist.all_gather_into_tensor(ws["ffn_in_all"], ffn_in_2d, group=self.group, async_op=True)
+
+            shared_out = None
+            if not (use_ep_comm and self.moe_split_overlap):
+                shared_h = F.linear(ffn_in_2d, blk.shared_gate_up_w)
+                if torch_npu is not None and self.device.type == "npu" and hasattr(torch_npu, "npu_swiglu"):
+                    shared_act = torch_npu.npu_swiglu(shared_h, dim=-1)
+                else:
+                    g_part, u_part = shared_h.chunk(2, dim=-1)
+                    shared_act = (F.silu(g_part.float()) * u_part.float()).to(torch.bfloat16)
+                shared_out = F.linear(shared_act, blk.shared_down_w)
 
             router_logits = F.linear(ffn_in_2d.float(), blk.router_w)
             top_w_loc, top_idx_loc = moe_gating_top_k(
@@ -631,13 +747,31 @@ class LingBotA3DiT(nn.Module):
                     blk.experts_w2_scale,
                     self.num_experts,
                 )
+            elif blk.is_replicated_bf16:
+                y_routed_local = moe_local_experts_forward(
+                    ffn_in_2d,
+                    top_idx_loc,
+                    top_w_loc_bf16,
+                    blk.experts_w13,
+                    blk.experts_w2,
+                    0,
+                    self.num_experts,
+                    self.num_experts,
+                )
             elif self.world_size > 1:
                 ffn_in_all = ws["ffn_in_all"]
                 top_idx_all = ws[f"top_idx_all_{step_k}"]
                 top_w_all = ws[f"top_w_all_{step_k}"]
-                dist.all_gather_into_tensor(ffn_in_all, ffn_in_2d, group=self.group)
-                dist.all_gather_into_tensor(top_idx_all, top_idx_loc, group=self.group)
-                dist.all_gather_into_tensor(top_w_all, top_w_loc_bf16, group=self.group)
+                if h_ffn is not None:
+                    h_idx = dist.all_gather_into_tensor(top_idx_all, top_idx_loc, group=self.group, async_op=True)
+                    h_w = dist.all_gather_into_tensor(top_w_all, top_w_loc_bf16, group=self.group, async_op=True)
+                    h_ffn.wait()
+                    h_idx.wait()
+                    h_w.wait()
+                else:
+                    dist.all_gather_into_tensor(ffn_in_all, ffn_in_2d, group=self.group)
+                    dist.all_gather_into_tensor(top_idx_all, top_idx_loc, group=self.group)
+                    dist.all_gather_into_tensor(top_w_all, top_w_loc_bf16, group=self.group)
                 y_partial = moe_local_experts_forward(
                     ffn_in_all,
                     top_idx_all,
@@ -649,7 +783,20 @@ class LingBotA3DiT(nn.Module):
                     self.num_experts,
                 )
                 y_routed_local = ws["y_routed_local"]
-                dist.reduce_scatter_tensor(y_routed_local, y_partial, op=dist.ReduceOp.SUM, group=self.group)
+                if self.moe_split_overlap:
+                    h_rs = dist.reduce_scatter_tensor(
+                        y_routed_local, y_partial, op=dist.ReduceOp.SUM, group=self.group, async_op=True
+                    )
+                    shared_h = F.linear(ffn_in_2d, blk.shared_gate_up_w)
+                    if torch_npu is not None and self.device.type == "npu" and hasattr(torch_npu, "npu_swiglu"):
+                        shared_act = torch_npu.npu_swiglu(shared_h, dim=-1)
+                    else:
+                        g_part, u_part = shared_h.chunk(2, dim=-1)
+                        shared_act = (F.silu(g_part.float()) * u_part.float()).to(torch.bfloat16)
+                    shared_out = F.linear(shared_act, blk.shared_down_w)
+                    h_rs.wait()
+                else:
+                    dist.reduce_scatter_tensor(y_routed_local, y_partial, op=dist.ReduceOp.SUM, group=self.group)
             else:
                 y_routed_local = moe_local_experts_forward(
                     ffn_in_2d,

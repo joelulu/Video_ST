@@ -68,6 +68,24 @@ def rms_norm(x: torch.Tensor, weight: torch.Tensor, eps: float = 1e-6) -> torch.
     return out if orig_dtype == torch.float32 else out.to(orig_dtype)
 
 
+def add_rms_norm(
+    x: torch.Tensor, residual: torch.Tensor, weight: torch.Tensor, eps: float = 1e-6
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Fused (x + residual) and RMSNorm returning (normed, updated_x)."""
+    if (
+        torch_npu is not None
+        and x.device.type == "npu"
+        and x.dtype == torch.bfloat16
+        and residual.dtype == torch.bfloat16
+        and weight.dtype == torch.bfloat16
+        and hasattr(torch_npu, "npu_add_rms_norm")
+    ):
+        y, _, x_out = torch_npu.npu_add_rms_norm(x.contiguous(), residual.contiguous(), weight, eps)
+        return y, x_out
+    x_out = x + residual
+    return rms_norm(x_out, weight, eps), x_out
+
+
 def _get_rope_axis_tables(
     axes_dims: tuple[int, int, int],
     axes_lens: tuple[int, int, int],
@@ -240,6 +258,76 @@ def fused_attention_bsnd(
         out = F.scaled_dot_product_attention(
             q_v.transpose(1, 2), k_v.transpose(1, 2), v_v.transpose(1, 2), scale=scale
         ).transpose(1, 2)
+
+    if has_pad:
+        out = F.pad(out, (0, 0, 0, 0, 0, seq_len - valid_seq_len))
+    return out
+
+
+def fused_infer_attention_bnsd(
+    q_bnsd: torch.Tensor,
+    k_bnsd: torch.Tensor,
+    v_bnsd: torch.Tensor,
+    scale: float,
+    valid_seq_len: Optional[int] = None,
+) -> torch.Tensor:
+    """Full-sequence exact attention via CANN 9.3 npu_fused_infer_attention_score (BNSD)."""
+    _, num_heads, seq_len, _ = q_bnsd.shape
+    has_pad = valid_seq_len is not None and valid_seq_len < seq_len
+    if has_pad:
+        q_v = q_bnsd[:, :, :valid_seq_len].contiguous()
+        k_v = k_bnsd[:, :, :valid_seq_len].contiguous()
+        v_v = v_bnsd[:, :, :valid_seq_len].contiguous()
+    else:
+        q_v, k_v, v_v = q_bnsd, k_bnsd, v_bnsd
+
+    if torch_npu is not None and q_v.device.type == "npu" and hasattr(torch_npu, "npu_fused_infer_attention_score"):
+        out = torch_npu.npu_fused_infer_attention_score(
+            q_v,
+            k_v,
+            v_v,
+            num_heads=num_heads,
+            input_layout="BNSD",
+            scale=scale,
+            inner_precise=0,
+        )[0]
+    else:
+        return fused_attention_bnsd(q_bnsd, k_bnsd, v_bnsd, scale, valid_seq_len=valid_seq_len)
+
+    if has_pad:
+        out = F.pad(out, (0, 0, 0, seq_len - valid_seq_len))
+    return out
+
+
+def fused_infer_attention_bsnd(
+    q_bsnd: torch.Tensor,
+    k_bsnd: torch.Tensor,
+    v_bsnd: torch.Tensor,
+    scale: float,
+    valid_seq_len: Optional[int] = None,
+) -> torch.Tensor:
+    """Full-sequence exact attention via CANN 9.3 npu_fused_infer_attention_score (BSND)."""
+    _, seq_len, num_heads, _ = q_bsnd.shape
+    has_pad = valid_seq_len is not None and valid_seq_len < seq_len
+    if has_pad:
+        q_v = q_bsnd[:, :valid_seq_len].contiguous()
+        k_v = k_bsnd[:, :valid_seq_len].contiguous()
+        v_v = v_bsnd[:, :valid_seq_len].contiguous()
+    else:
+        q_v, k_v, v_v = q_bsnd, k_bsnd, v_bsnd
+
+    if torch_npu is not None and q_v.device.type == "npu" and hasattr(torch_npu, "npu_fused_infer_attention_score"):
+        out = torch_npu.npu_fused_infer_attention_score(
+            q_v,
+            k_v,
+            v_v,
+            num_heads=num_heads,
+            input_layout="BSND",
+            scale=scale,
+            inner_precise=0,
+        )[0]
+    else:
+        return fused_attention_bsnd(q_bsnd, k_bsnd, v_bsnd, scale, valid_seq_len=valid_seq_len)
 
     if has_pad:
         out = F.pad(out, (0, 0, 0, 0, 0, seq_len - valid_seq_len))
