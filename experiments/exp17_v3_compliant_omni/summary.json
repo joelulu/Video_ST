@@ -1,0 +1,15 @@
+{
+  "model_id": "lingbot-video-moe-dmd-30b-a3b",
+  "port": 8099,
+  "case_last_three_mean_seconds": {
+    "example_1": 36.8,
+    "example_2": 37.354,
+    "example_3": 38.166
+  },
+  "overall_mean_seconds": 37.44,
+  "peak_hbm_mb": {
+    "0": 52447,
+    "1": 44632
+  },
+  "failed_requests": 0
+}

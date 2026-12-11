@@ -23,6 +23,7 @@
 | **`exp09_v2_tier2_eval/V2_6C`** | **`V2.0` (旧有损版)** | `ODE>=0.91` + `RF45..94` + `dmd_late3b` + `StepTopK` + 40L W8A8 MoE + FP16 VAE（因新规禁令 4/5 仅保留留档） | Die `12` (`55,590 MB`), Die `13` (`47,399 MB`) | `14.395s / 14.525s / 15.048s` | **`14.656 s`** (**10.44×**) | `85.30 / 42.90 / 76.82` | `-3.57%` (`Q` `-0.84%`) | 新规前留档 (`v2.0-a3-sub15-submit`) |
 | **`exp10–exp13` (合规 4 刀)** | 纯 BF16 无损消融 | DiT Profile + `FIA_BNSD` + `KV-Gather BNSD` + MoE 双向拆分重叠 + `npu_add_rms_norm` + `q/v` 转置重叠（实测淘汰 `AIV`/`Rep8`/`NPUGraph`） | Die `2` (`52,864 MB`), Die `3` (`44,966 MB`) (`4A`) | Tier-1 3×2 稳态 | **`34.407 s`** (`BF16 VAE`) / `38.171 s` (`FP32 VAE`) | Tier-1 `PASS` (`std=1.0015 / sharp=0.9925 / mot=1.0038`) | — | **选定 `4A` 送 Tier-2 终审** |
 | **`exp14_v1_2_compliant_tier2`** | **`V1.2` (合规纯 BF16 版)** | **100% 零量化/零稀疏/零缓存/原版 DMD `0.5`/全 `Top-8` + `KV-Gather BNSD (FIA)` + MoE 双向拆分重叠 + `npu_add_rms_norm` + `BF16` 分片 VAE + 4 槽异步 MP4** | Die `2` (`52,863 MB` / `51.62 GiB`), Die `3` (`44,968 MB` / `43.91 GiB`) | `34.200s / 34.537s / 35.121s` | **`34.619 s`** (**4.42×**, `-5.79s` vs `V1.1`) | **`84.88 / 48.41 / 77.58`** (`0.7758`, 高于 `V1.1`) | `-2.61%` (`S +3.87` vs `V1.1`) | **合规纯 BF16 终版 (`v1.2-a3-compliant-bf16`)** |
+| **`exp17_v3_compliant_omni`** | **`V3` (vLLM-Omni 合规高保真终版)** | **原生 `vllm serve --omni` + 洁净零死代码 + 恢复官方 FP32 `RMSNorm`/FP32 `3D RoPE` + 关 `FusedAddNorm` + `KV-Gather BNSD (FIA)` + 全 `Top-8` `EP=2` + `BF16` 分片 VAE** | Die `0` (`52,447 MB` / `51.22 GiB`), Die `1` (`44,632 MB` / `43.59 GiB`) | `36.800s / 37.354s / 38.166s` | **`37.440 s`** (**4.09×**, 默认 `:8099` 同进程) | **`85.33 / 66.07 / 81.48`** (`0.8148`, 3 种子均值 `81.47 ± 0.15`) | **`+2.28%` (反超 Anchor!)** | **🏆 已推 AtomGit `Joelulu` (`f612c000`)** |
 
 ---
 
@@ -177,3 +178,20 @@
    - **11 条 16 维 AISBench VBench**：**`vbench_total = 77.58`**（`0.7758`，高于 `V1.1` 的 `77.44`）、`vbench_quality = 84.88`、`vbench_semantic = 48.41`（`subject_consistency=96.28`, `dynamic_degree=100.00`, `temporal_flickering=98.86`, `color=6.25`, `multiple_objects=50.00`）；
    - **离线 `_5.mp4` Tier-1 对拍（vs `V1.1`）**：**`PASS`**（`mean_psnr=15.988`, `min_luma_std_ratio=1.0015`, `min_sharpness_ratio=0.9925`, `min_motion_ratio=1.0038`）。
 3. **落盘文件**：[dit_subop_profile.json](exp10_v1_2_cut1_base_and_profile/dit_subop_profile.json) · [summary.json](exp14_v1_2_compliant_tier2/bench_3x5/summary.json) · [requests.csv](exp14_v1_2_compliant_tier2/bench_3x5/requests.csv) · [vbench_16dim.json](exp14_v1_2_compliant_tier2/vbench_mini/vbench_16dim.json) · [tier1_summary.json](exp14_v1_2_compliant_tier2/tier1_vs_v1/tier1_summary.json) · [npu_smi_snapshot.txt](exp14_v1_2_compliant_tier2/npu_smi_snapshot.txt)
+
+---
+
+### `exp17_v3_compliant_omni` (`V3`) — vLLM-Omni 合规高保真终版（`37.440 s`, `VBench 0.8148 +2.28%`）
+
+1. **8 卡并行消融定位 VBench 掉点根因（`0.7758 → 0.8148`）**：
+   - 将 V1.2 接入原生 `vllm serve --omni`（`35.785 s` / `0.7758`）后，首先验证 `FP32 VAE`（`0.7700`）排除了 VAE 精度因素；
+   - 单变量消融实锤掉点主因是 `LINGBOT_FAST_NORM_ROPE=1` 将 `RMSNorm` 与 49,213 长序列 `3D RoPE` 压成 BF16：
+     - 仅恢复 FP32 RoPE（`V3_B`）：`35.712 s`，但跨种子波动偏大（`seed=42: 80.39 / seed=2: 80.31 / seed=123: 78.57`，`-1.37%` 跌破红线，淘汰）；
+     - 恢复全 FP32 `RMSNorm` + FP32 `3D RoPE` 并显式关闭 `FusedAddNorm`（`V3` 终版）：`37.315–37.440 s`，三组独立种子全部稳破 `81+`（**`seed=42: 81.48`、`seed=2: 81.29`、`seed=123: 81.65`**，均值 **`81.47 ± 0.15`**）。
+2. **洁净无死代码终版默认端口 `:8099` 同进程闭环验收（`NPU 0 / Die 0,1`）**：
+   - 彻底移除 `src/dit_model.py` 与 `src/npu_ops.py` 中所有未启用的 W8A8 / `rf_v2` / `attn_cache` / `step_topk` 历史死代码分支；
+   - **官方 `3×5` HTTP E2E（`127.0.0.1:8099`，`15/15 OK`）**：**`37.440 s`**（`example_1=36.800s / example_2=37.354s / example_3=38.166s`，**`4.09×`** vs Anchor `153.014 s`）；
+   - **峰值 HBM**：`Die 0 = 52,447 MB (51.22 GiB)`，`Die 1 = 44,632 MB (43.59 GiB)`（稳低于 `58 GiB`）；
+   - **同进程 16 维 `VBench-1.0-mini`**：**`vbench_total = 81.48`**（`0.8148`，相对 Anchor `79.66` **`+2.28%`**，`Quality=85.33 / Semantic=66.07`）；
+   - **已推送 AtomGit 模型仓**：`https://ai.atomgit.com/Joelulu/LingBot-Video`（`main` @ `f612c0007f0edc0e39b948786b824874f8fd5899`，含 `torch_npu` / `hardware: NPU` YAML Frontmatter）。
+3. **落盘文件**：[summary.json](exp17_v3_compliant_omni/summary.json) · [requests.csv](exp17_v3_compliant_omni/requests.csv) · [results.csv](exp17_v3_compliant_omni/results.csv) · [metrics.csv](exp17_v3_compliant_omni/metrics.csv) · [vbench_16dim.json](exp17_v3_compliant_omni/vbench_16dim.json) · [npu_smi_snapshot.txt](exp17_v3_compliant_omni/npu_smi_snapshot.txt) · [handoff_v3_20261211.md](../docs/handoff_v3_20261211.md)
